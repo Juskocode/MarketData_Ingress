@@ -173,6 +173,8 @@ if(MD_BUILD_TESTS)
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_forward.py)
     add_test(NAME paper_delay_stress COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_stress.py)
+    add_test(NAME paper_diagnostics COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_doctor.py)
     add_test(NAME binance_aggregate_trade_adapter COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_binance_aggtrades.py)
     add_test(NAME parquet_lake_integration COMMAND ${Python3_EXECUTABLE}

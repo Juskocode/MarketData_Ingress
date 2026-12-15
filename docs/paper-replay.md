@@ -55,3 +55,26 @@ Each JSON line records the venue, observation time, close and paper state. A pos
 Historical bars adapted from [Binance Vision](https://github.com/binance/binance-public-data#klines) for non-commercial research under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See [dataset terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md). Daily ZIP files are checked against fixed SHA-256 values and the publisher's checksums. The Binance funding API is cross-checked against the monthly archive.
 
 Bybit supplies [minute candles](https://bybit-exchange.github.io/docs/v5/market/kline), [funding history](https://bybit-exchange.github.io/docs/v5/market/history-fund-rate) and [mark prices](https://bybit-exchange.github.io/docs/v5/market/mark-kline). See [lake replay](lake-replay.md) for the separate Binance spot and Crypto Lake quote tests.
+
+## Diagnose a paper replay
+
+```bash
+PY=build-lake-venv/bin/python
+"$PY" tools/paper/doctor.py --self-test
+"$PY" tools/paper/doctor.py --cache out/paper-cache --output out/paper --json
+"$PY" tests/check_paper_ledger.py --cache out/paper-cache --output out/paper
+```
+
+All checks work offline. The first command exercises intentional failures with synthetic inputs in memory and an isolated temporary directory. The second reads an existing full replay directory, checks the environment and settlement data, verifies each native fingerprint, and reruns the paper engine on pinned FP64 bars. It compares all reported trades and minute marks with the embedded widget data. The third uses a separate calculation to test the timing and accounting of each trade. Use the original local run directory, which includes the binary snapshots.
+
+| Failed check | What to inspect |
+| --- | --- |
+| Runtime | Confirm the Python executable and install the lake requirements in the virtual environment. |
+| Feed | Inspect the expected UTC minute, rollover candle, actual reception time and duplicates. Keep the observer stopped if either venue missed the cutoff. |
+| Account | Compare signal close, next open, settlement timing and stop price. A gap through a stop can lose more than 1R before costs. |
+| Snapshot | Check the binary version, dimensions, digest and free temporary space. |
+| Funding | Compare event time against the 00, 08 and 16 UTC slots. Bybit uses the opening mark of the slot containing the event. |
+| Venue native | Check the sidecar, build revision and input fingerprint. The expected batch size is eight and the entire 10,080-row input must be covered. |
+| Venue paper | Confirm the Parquet symbol and minute order. Keep the failing run and rebuild into a new directory. A report and HTML from separate runs can disagree. |
+
+The doctor returns 0 when selected checks pass, 1 for a failed check and 2 for invalid arguments. JSON includes a remediation hint for each failure. No data downloads or real orders occur.
