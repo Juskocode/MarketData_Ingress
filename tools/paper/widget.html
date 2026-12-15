@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>BTC/USDT · Ingress paper replay</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.5 7M3 4v6h6"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="skip" viewBox="0 0 24 24"><path d="m4 5 10 7L4 19zM19 5v14"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M4 7h3m4 0h9M4 17h9m4 0h3"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 5v14M17 5v14"/></symbol>
+</svg>
+<header><div class="wrap top">
+  <div class="brand"><svg aria-hidden="true" width="34" height="32" viewBox="0 0 34 32"><path fill="#2a61e9" d="M0 24 9 8h7L7 24zM10 28 24 4h7L17 28z"/><path fill="#74a7ff" d="m21 27 9-16 4 7-5 9z"/></svg>Ingress</div>
+  <span class="crumb">Paper replay</span>
+  <button class="subtle" id="sources"><svg><use href="#db"/></svg>Data &amp; rules</button>
+</div></header>
+<main class="wrap">
+  <section class="title">
+    <div class="token" aria-hidden="true">₿</div>
+    <div><h1>BTC/USDT <span>Perpetual</span></h1>
+      <p>120-minute breakout <b>·</b> 1-minute bars</p>
+    </div>
+    <div class="dates"><svg><use href="#calendar"/></svg>2–8 Nov 2026 <span>UTC</span></div>
+  </section>
+  <div class="workspace">
+    <section class="plot">
+      <div class="chartHead">
+        <div role="group" aria-label="Chart metric" class="tabs">
+          <button id="pnl" aria-pressed="true">Cumulative P&amp;L</button>
+          <button id="dd" aria-pressed="false">Drawdown</button>
+        </div>
+        <div role="group" aria-label="Cost treatment" class="segment">
+          <button id="gross" aria-pressed="false">Gross</button>
+          <button id="net" aria-pressed="true">Net</button>
+        </div>
+      </div>
+      <div class="readout">
+        <div><span class="venue bin">Binance</span><strong id="binP"></strong></div>
+        <div><span class="venue by">Bybit</span><strong id="byP"></strong></div>
+        <small id="units"></small>
+      </div>
+      <div class="canvasBox">
+        <canvas id="graph" role="img" aria-label="Minute returns by venue and long and short position history"></canvas>
+        <div id="tip" hidden></div>
+      </div>
+      <div class="legend"><span>Positions</span><i></i>Long<i></i>Short<i></i>Flat</div>
+      <div class="transport">
+        <button id="start" class="primary"><svg><use href="#play"/></svg>Replay</button>
+        <select id="speed" aria-label="Playback speed" title="At 1× one second plays one hour of market time">
+          <option value="1">1×</option><option value="4" selected>4×</option><option value="12">12×</option>
+        </select>
+        <input type="range" id="scrub" min="0" step="1" aria-label="Replay minute">
+        <button class="icon" title="Jump to end" aria-label="Jump to end" id="end"><svg><use href="#skip"/></svg></button>
+        <time id="clock"></time>
+      </div>
+    </section>
+    <aside>
+      <h2>Venue comparison</h2>
+      <table class="numbers">
+        <thead><tr><th>Per book</th><th><span class="venue bin">Binance</span></th><th><span class="venue by">Bybit</span></th></tr></thead>
+        <tbody id="metrics"></tbody>
+      </table>
+      <div class="sliders">
+        <div class="flex"><h3><svg><use href="#tune"/></svg>Execution costs</h3>
+          <button id="resetCosts"><svg><use href="#reset"/></svg>Reset</button></div>
+        <label for="fee">Fee per fill <output id="fo"></output></label>
+        <input type="range" id="fee" min="0" max="10" value="5" step="0.1">
+        <label for="slip">Slippage per fill <output id="so"></output></label>
+        <input type="range" id="slip" min="0" max="5" value="1" step="0.1">
+        <p>Stop fills add 2 bps. Funding uses each venue’s historical rates.</p>
+      </div>
+    </aside>
+  </div>
+  <section class="ledger">
+    <div class="ledgerHead"><h2>Closed trades</h2>
+      <select id="filter" aria-label="Filter closed trades by exchange"><option value="">Both venues</option><option>Binance</option><option>Bybit</option></select>
+      <button id="export" class="subtle"><svg><use href="#download"/></svg>Export CSV</button>
+    </div>
+    <div class="overflow"><table class="tape">
+      <thead><tr><th>Venue</th><th>Side</th><th>Entry · UTC</th><th>Entry price</th><th>Exit price</th><th>Exit rule</th><th>Gross</th><th>Net</th><th aria-label="Details"></th></tr></thead>
+      <tbody id="trades"></tbody></table>
+    </div>
+    <div class="pager"><span id="counts"></span>
+      <button id="prev" class="icon" aria-label="Previous trades"><svg><use href="#more"/></svg></button>
+      <button id="next" class="icon" aria-label="Next trades"><svg><use href="#more"/></svg></button>
+    </div>
+  </section>
+  <footer><span>Historical simulation only. Each book starts flat and is measured separately.</span><span>1R = initial risk per trade</span></footer>
+</main>
+<dialog id="info" aria-labelledby="modalTitle">
+  <div class="flex"><h2 id="modalTitle"></h2><button class="icon" id="dismiss" aria-label="Close dialog"><svg><use href="#x"/></svg></button></div>
+  <div id="content"></div>
+</dialog>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>/*LOGIC*/</script>
+</body></html>
