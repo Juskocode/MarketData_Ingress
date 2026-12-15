@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 import binance_perp
 import bybit_week
 import funding
-from engine import Bar, Paper, MINUTE
+from engine import Bar, Paper, MINUTE, ENTRY
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "lake"))
@@ -34,6 +34,8 @@ PINS = {
 }
 FUNDING_SHA = "98b3d8f4a317d55d83761067acfac27dee752e455afeb94b1b9a38ff4533b6c0"
 ROWS = (funding.END - funding.START) // MINUTE
+# A retrospective bookmark in the pinned week. Never passed to the strategy.
+EXAMPLE = 20 * 60 + 20
 
 
 def save(path, obj):
@@ -100,6 +102,25 @@ def simulate(bars, events):
     return dict(summary=summary, trades=paper.trades, current=paper.current, curve=curve)
 
 
+def check_example(runs):
+    # Fail explicitly if a strategy edit invalidates the historical walkthrough.
+    a, b = runs["Binance"], runs["Bybit"]
+    signal = a["sample"]["signal"]
+    trade = next((t for t in a["trades"] if t["signal"] == signal), None)
+    if not trade or trade["side"] != 1 or trade["reason"] != "Stop":
+        raise ValueError("The bookmarked Binance breakout is no longer a stopped long")
+    if (
+        a["curve"][EXAMPLE][4]
+        or b["curve"][EXAMPLE][5]
+        or b["sample"]["close"] > b["sample"]["prior_high"]
+    ):
+        raise ValueError("Recheck venue signals at the historical bookmark")
+    if any(t["start"] <= trade["end"] and t["end"] >= signal for t in b["trades"]) or (
+        b["current"] and b["current"]["start"] <= trade["end"]
+    ):
+        raise ValueError("The bookmarked Bybit window is no longer flat")
+
+
 def main(args):
     out = args.output
     out.mkdir(parents=True, exist_ok=False)
@@ -140,7 +161,13 @@ def main(args):
         ):
             raise ValueError("Incomplete or duplicated funding schedule")
         runs[venue] = dict(native=native, **simulate(bars, events))
+        runs[venue]["sample"] = dict(
+            signal=bars[EXAMPLE].ms,
+            close=bars[EXAMPLE].close,
+            prior_high=max(b.high for b in bars[EXAMPLE - ENTRY : EXAMPLE]),
+        )
         print(venue, runs[venue]["summary"])
+    check_example(runs)
     save(
         out / "report.json",
         {

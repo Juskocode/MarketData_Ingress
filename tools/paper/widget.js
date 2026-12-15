@@ -252,6 +252,36 @@ $("info").onclick=e=>{if(e.target!==$("info")) return;
   const box=$("info").getBoundingClientRect();
   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom) $("info").close();
 };
+function jumpTo(ms){
+  $("info").close();
+  seek(idx(ms)); pause();
+  document.querySelector(".plot").scrollIntoView();
+  $("start").focus({preventScroll:true});
+}
+$("compare").onclick=()=>{
+  const [a,b]=books.map(book=>book.sample);
+  const trade=books[0].trades.find(t=>t.signal===a.signal);
+  const delta=s=>(s.close>s.prior_high?"+":"−")+price(Math.abs(s.close-s.prior_high));
+  const rows=[
+    ["Prior 120m high",price(a.prior_high),price(b.prior_high)],
+    ["Close",price(a.close),price(b.close)],
+    ["Difference",delta(a),delta(b)],
+    ["Next open","Long","Flat"],
+    ["Trade P&L",fmt(netTrade(trade)),"No trade"]
+  ];
+  modal("Why signals differ",
+    "<h3>"+stamp(a.signal)+" UTC</h3>"+
+    "<p>Both books were flat. Only Binance closed above its own two-hour high. Prices are in USDT.</p>"+
+    "<table><tr><th></th><th>"+label(0)+"</th><th>"+label(1)+"</th></tr>"+
+    rows.map(row=>"<tr><td>"+row.join("</td><td>")+"</td></tr>").join("")+"</table>"+
+    "<p>Binance entered at "+price(trade.entry)+" at "+stamp(trade.start).slice(-5)+
+    " and hit its stop at "+stamp(trade.end).slice(-5)+". Bybit stayed flat throughout.</p>"+
+    "<p>Would you require both venues to confirm the breakout before entering?</p>"+
+    '<div class="moments"><button id="atSignal">View signal</button><button id="atEntry">View entry</button><button id="atExit">View stop</button></div>');
+  $("atSignal").onclick=()=>jumpTo(trade.signal);
+  $("atEntry").onclick=()=>jumpTo(trade.start);
+  $("atExit").onclick=()=>jumpTo(trade.end);
+};
 $("trades").onclick=e=>{
   const tr=e.target.closest("[data-index]");if(!tr)return;
   const t=visible[+tr.dataset.index], c=costs(t.fees,t.slip,t.funding);
@@ -264,7 +294,7 @@ $("trades").onclick=e=>{
     "<table>"+rows.map(([k,v])=>"<tr><td>"+k+"</td><td>"+v+"</td></tr>").join("")+
     "</table><p>Times identify UTC minute bars. Fill prices are in USDT before costs.</p>"+
     '<button class="primary" id="jump">Jump to entry</button>');
-  $("jump").onclick=()=>{$("info").close();seek(idx(t.start));pause();document.querySelector(".plot").scrollIntoView();$("start").focus({preventScroll:true});};
+  $("jump").onclick=()=>jumpTo(t.start);
 };
 $("sources").onclick=()=>modal("Data & rules",
   '<h3>Two separate paper books</h3><p>One week of BTC/USDT linear perpetuals, 2–8 November 2026 UTC. Each exchange runs the same rule with its own prices and funding. Returns are never added together.</p>'+

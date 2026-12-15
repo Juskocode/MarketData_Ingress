@@ -46,6 +46,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-a
 #tip strong{margin-left:auto}#tip .venue{color:white;font-size:12px}#tip .bin{--v:#759cff}#tip .by{--v:#f2a351}
 .legend{gap:6px;font-size:12px;color:var(--muted);padding:11px 0 17px}
 .legend span{font-weight:550;color:var(--ink)}
+#compare{font-size:12px;color:var(--blue);margin-left:auto;gap:2px}
+#compare svg{width:14px}
+.moments{display:flex;flex-wrap:wrap;gap:8px;margin:17px 0 6px}
+.moments button{padding:9px 11px;background:#edf3ff;color:#184aa8}
+@media(max-width:480px){.legend span{display:none}.legend i:first-of-type{margin-left:0}dialog{padding-inline:16px}dialog td{font-size:12px}}
+@media(max-width:365px){.legend{flex-wrap:wrap}.legend #compare{margin-left:0;flex-basis:100%;justify-content:flex-start}}
 .legend i{width:12px;height:8px;background:#36a78f;margin-left:8px;border-radius:2px}
 .legend i:nth-of-type(2){background:#e67c76}.legend i:nth-of-type(3){background:#e5eaf2}
 .transport{border-top:1px solid var(--line);padding:16px 0;gap:14px}
