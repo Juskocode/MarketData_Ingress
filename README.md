@@ -88,9 +88,13 @@ build-lake-venv/bin/python tools/lake/replay_public_history.py \
 
 The test verifies source and snapshot SHA-256, checks native batch counts and fingerprints, and writes `out/public-history/report.json` with links to both metrics files. For cached runs, pass `--offline` and a new `--output` directory. See [data-lake replay](docs/lake-replay.md) for fixture provenance and how to replay your own Parquet data.
 
-## Paper trading
+## Execution research
 
-[Replay a BTCUSDT breakout on Binance and Bybit](docs/paper-replay.md) or observe newly closed market bars in a bounded paper session. The standalone replay widget compares gross and net results, drawdowns, positions and fills. The research tools run separately from the native benchmark and never send orders.
+[Open the execution study and reproduction guide](docs/execution-lab.md) to trace a BTCUSDT price gap across Binance and Bybit, from the first quote received through both hedge exits. The offline lab compares added order delay, one-sided fills, closing costs and feed health across two public quote days.
+
+[![Execution lab with delay sensitivity and round-trip cost attribution](docs/execution-lab.png)](docs/execution-lab.md)
+
+Run `scripts/paper_research.sh out/research` after the native build and Python setup above. Both HTML pages are self-contained. The separate [paper replay](docs/paper-replay.md) includes minute-level positions, [delay and concentration tests](docs/stress.md), a bounded forward observer and [offline troubleshooting](docs/paper-replay.md#diagnose-a-paper-replay). Research code runs outside the benchmark and never routes orders.
 
 ## Backend policy
 
