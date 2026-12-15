@@ -177,6 +177,8 @@ if(MD_BUILD_TESTS)
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_doctor.py)
     add_test(NAME quote_book_inputs COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_tardis_quotes.py)
+    add_test(NAME paper_spread_execution COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_spread.py)
     add_test(NAME binance_aggregate_trade_adapter COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_binance_aggtrades.py)
     add_test(NAME parquet_lake_integration COMMAND ${Python3_EXECUTABLE}
