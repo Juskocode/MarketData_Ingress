@@ -34,7 +34,11 @@ class Bar:
 class Paper:
     """All cash flows use a fixed stop risk of 1 USDT (= 1R). Prices exclude costs."""
 
-    def __init__(self):
+    def __init__(self, *, delay_bars=0):
+        if type(delay_bars) is not int or delay_bars < 0:
+            raise ValueError("delay_bars must be a nonnegative integer")
+        self.delay_bars = delay_bars
+        self.due = None
         self.history = deque(maxlen=ENTRY)
         self.position = self.pending = 0
         self.qty = self.entry = self.stop = 0.0
@@ -66,7 +70,7 @@ class Paper:
         self.stop = self.entry * (1 - side * STOP)
         self.current = dict(
             side=side,
-            signal=bar.ms - MINUTE,
+            signal=bar.ms - (self.delay_bars + 1) * MINUTE,
             start=bar.ms,
             entry=self.entry,
             qty=self.qty,
@@ -97,7 +101,9 @@ class Paper:
             net=gross - fees - slip - funding,
         )
         self.trades.append(trade)
-        self.position = 0
+        # A protective stop cancels a delayed channel exit.
+        self.position = self.pending = 0
+        self.due = None
         self.current = None
         self.qty = self.entry = self.stop = 0.0
         return dict(event="exit", **trade)
@@ -113,29 +119,35 @@ class Paper:
             self.funding += self.position * self.qty * mark * rate
         self.started = True
         fills = []
-        if self.pending:
+        if self.pending and bar.ms == self.due:
             if self.position:
                 fills.append(self._exit(bar, bar.open, "Channel"))
             else:
                 fills.append(self._enter(bar, self.pending))
-        self.pending = 0
+            self.pending = 0
+            self.due = None
         # A stop is active on the entry bar. A gap through it fills at the worse open.
         if self.position == 1 and bar.low <= self.stop:
             fills.append(self._exit(bar, min(self.stop, bar.open), "Stop"))
         elif self.position == -1 and bar.high >= self.stop:
             fills.append(self._exit(bar, max(self.stop, bar.open), "Stop"))
 
-        if len(self.history) == ENTRY:
+        # Do not replace an in-flight action or emit its signal twice.
+        signal = 0
+        if not self.pending and len(self.history) == ENTRY:
             window = list(self.history)[-EXIT:] if self.position else self.history
             if self.position <= 0 and bar.close > max(b.high for b in window):
-                self.pending = 1
+                signal = 1
             elif self.position >= 0 and bar.close < min(b.low for b in window):
-                self.pending = -1
+                signal = -1
+            if signal:
+                self.pending = signal
+                self.due = bar.ms + (self.delay_bars + 1) * MINUTE
         self.history.append(bar)
         gross = self.realized + self.position * self.qty * (bar.close - self.entry)
         return dict(
             t=bar.ms,
-            signal=self.pending,
+            signal=signal,
             position=self.position,
             fills=fills,
             gross=gross,
