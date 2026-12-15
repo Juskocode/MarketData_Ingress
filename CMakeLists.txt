@@ -167,6 +167,10 @@ if(MD_BUILD_TESTS)
   add_test(NAME unit_lake_replay COMMAND marketdata_lake_tests)
   if(MD_BUILD_LAKE_TESTS)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME paper_account COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_paper.py)
+    add_test(NAME paper_forward_observer COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_forward.py)
     add_test(NAME binance_aggregate_trade_adapter COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_binance_aggtrades.py)
     add_test(NAME parquet_lake_integration COMMAND ${Python3_EXECUTABLE}
