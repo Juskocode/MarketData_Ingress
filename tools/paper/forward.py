@@ -29,6 +29,8 @@ def closed_rows(venue, payload, cutoff, count):
         rows = list(reversed(result["list"]))
     else:
         rows = payload
+    if not isinstance(rows, list) or any(not isinstance(row, list) or len(row) < 7 for row in rows):
+        raise ValueError(f"{venue}: incomplete candle or rollover witness")
     expected = range(cutoff - count * MINUTE, cutoff + MINUTE, MINUTE)
     if [str(row[0]) for row in rows] != [str(t) for t in expected]:
         raise ValueError(

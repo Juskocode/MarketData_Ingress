@@ -37,6 +37,7 @@ class ForwardTests(unittest.TestCase):
         for rows in (
             [done],
             [done, done],
+            [done, [START]],
             [current, done],
             [bad_price, current],
             [candle(START - 2 * MINUTE), current],

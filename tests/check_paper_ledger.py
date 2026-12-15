@@ -23,7 +23,12 @@ def verify(venue, run, cache, settlements):
     def breakout(t, side, n):
         return all(bars[t]["close"] * side > extreme(x, side) * side for x in range(t - n * MIN, t, MIN))
 
-    previous = 0
+    def require_flat(begin, stop):
+        for t in range(begin, stop, MIN):
+            if breakout(t, 1, 120) or breakout(t, -1, 120):
+                raise ValueError(f"{venue}: missing trade after signal at {t}")
+
+    previous = min(bars) + 120 * MIN
     for trade in run["trades"]:
         start, end = trade["start"], trade["end"]
         side, qty = trade["side"], trade["qty"]
@@ -35,14 +40,20 @@ def verify(venue, run, cache, settlements):
                 raise ValueError(f"{venue}: {label} at {start}")
 
         require(previous < start <= end and side in [-1, 1], "position overlap or side")
+        require_flat(previous, start - MIN)
         require(trade["signal"] == start - MIN and breakout(start - MIN, side, 120), "signal")
         require(entry == bars[start]["open"] and isclose(qty * entry, 200), "entry or size")
         require(
             all(extreme(x, -side) * side > stop * side for x in range(start, end, MIN)), "missed stop"
         )
+        require(
+            all(not breakout(t, -side, 60) for t in range(start, end - MIN, MIN)),
+            "missed channel exit",
+        )
         if trade["reason"] == "Channel":
             require(exit_price == bars[end]["open"] and breakout(end - MIN, -side, 60), "exit")
         else:
+            require(end == start or not breakout(end - MIN, -side, 60), "channel exit takes precedence")
             require(
                 trade["reason"] == "Stop"
                 and extreme(end, -side) * side <= stop * side
@@ -65,6 +76,8 @@ def verify(venue, run, cache, settlements):
             require(isclose(trade[key], value, abs_tol=1e-10), key)
         previous = end
 
+    # The final close can queue a signal without a following bar to fill it.
+    require_flat(previous, max(bars))
     if run["current"] is not None or len(run["trades"]) != run["summary"]["closed"]:
         raise ValueError(f"{venue}: expected all positions closed at week's end")
     for key in ("gross", "net", "fees", "slip", "funding"):

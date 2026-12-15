@@ -81,7 +81,7 @@ def normalize(data):
                     raise ValueError(f"Binance rate mismatch at {ms}")
                 mark, source = Decimal(row["markPrice"]), "funding_event"
             else:
-                mark, source = Decimal(marks[ms]), "hourly_mark_open_proxy"
+                mark, source = Decimal(marks[slot]), "hourly_mark_open_proxy"
             if not rate.is_finite() or not mark.is_finite() or mark <= 0:
                 raise ValueError(f"Invalid funding data at {ms}")
             stamp = datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
