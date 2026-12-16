@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only, scalar reconciliation of the nine BTCUSDT spread ledgers against pinned quotes."""
+"""Read-only, scalar reconciliation of BTCUSDT spread ledgers against pinned quotes."""
 import argparse
 from bisect import bisect_right
 from collections import Counter
@@ -14,10 +14,25 @@ import pyarrow.parquet as pq
 
 VENUES = ("Binance", "Bybit")
 COLUMNS = ["event_us", "receipt_us", "bid", "ask", "bid_size", "ask_size"]
-CASES = [("event", d, d) for d in (0, 25, 100, 250, 500, 1000)] + [
-    ("event", 25, 250),
-    ("event", 250, 25),
-    ("receipt", 100, 100),
+WAITS_NS = (
+    0,
+    10,
+    100,
+    1000,
+    10_000,
+    100_000,
+    1_000_000,
+    10_000_000,
+    25_000_000,
+    100_000_000,
+    250_000_000,
+    500_000_000,
+    1_000_000_000,
+)
+CASES = [("event", d, d) for d in WAITS_NS] + [
+    ("event", 25_000_000, 250_000_000),
+    ("event", 250_000_000, 25_000_000),
+    ("receipt", 100_000_000, 100_000_000),
 ]
 
 
@@ -57,10 +72,11 @@ def signals(books, start):
             break
 
 
-def fill(book, clock, t, buy):
+def fill(book, clock, t_ns, buy):
     event, receipt, bid, ask, bid_qty, ask_qty = book
+    t, remainder = divmod(t_ns, 1000)
     i = bisect_right(event if clock == "event" else receipt, t) - 1
-    if i < 0 or t - event[i] > 250_000:
+    if i < 0 or (t - int(event[i]), remainder) > (250_000, 0):
         return "stale", None
     if (ask_qty if buy else bid_qty)[i] < 0.01:
         return "thin", None
@@ -69,7 +85,7 @@ def fill(book, clock, t, buy):
 
 def verify_case(file, case, books, probes, summary, baseline):
     clock, a, b = case
-    waits = [a * 1000, b * 1000]
+    waits = [a, b]
     counts = Counter(paired=0, orphans=0, neither=0)
     pairs, gross, entries, matched = {}, [], [], []
     paired_usdt = orphan_usdt = Decimal(0)
@@ -80,7 +96,7 @@ def verify_case(file, case, books, probes, summary, baseline):
         check(row, "decision_us", str(t), ctx)
         check(row, "buy_venue", VENUES[buy], ctx)
         check(row, "gap_bp", gap, ctx)
-        legs = [fill(book, clock, t + waits[v], v == buy) for v, book in enumerate(books)]
+        legs = [fill(book, clock, t * 1000 + waits[v], v == buy) for v, book in enumerate(books)]
         n = sum(price is not None for _, price in legs)
         counts[("neither", "orphans", "paired")[n]] += 1
         if n == 2:
@@ -93,9 +109,11 @@ def verify_case(file, case, books, probes, summary, baseline):
             check(row, "entry_" + suffix, state, ctx)
             exit_state = "none"
             if entry is not None:
-                close = t + max(waits) + (5_000_000 if n == 2 else 250_000) + waits[v]
+                close = (
+                    t * 1000 + max(waits) + (5_000_000_000 if n == 2 else 250_000_000) + waits[v]
+                )
                 for k in range(5):
-                    exit_state, price = fill(books[v], clock, close + k * 250_000, v != buy)
+                    exit_state, price = fill(books[v], clock, close + k * 250_000_000, v != buy)
                     if price is not None:
                         cash += price - entry if v == buy else entry - price
                         fees += (entry + price) * Decimal("0.0006")
@@ -165,12 +183,12 @@ def verify(folder, out):
         raise ValueError("No matching probes. Check the receipt day and input books.")
     check(report["screen"], "signals", len(probes), "screen")
     check(report["screen"], "buy_binance", sum(v[1] == 0 for v in probes), "screen")
-    rows = {(r["clock"], r["binance_ms"], r["bybit_ms"]): r for r in report["scenarios"]}
+    rows = {(r["clock"], r["binance_ns"], r["bybit_ns"]): r for r in report["scenarios"]}
     if len(report["scenarios"]) != len(CASES) or set(rows) != set(CASES):
-        raise ValueError("Expected nine distinct spread scenarios")
+        raise ValueError(f"Expected {len(CASES)} distinct spread scenarios")
     baseline = None
     for case in CASES:
-        path = out / "{}-{}-{}.csv".format(*case)
+        path = out / "{}-{}ns-{}ns.csv".format(*case)
         result = verify_case(path, case, books, probes, rows[case], baseline)
         if baseline is None:
             baseline = result
@@ -185,7 +203,9 @@ if __name__ == "__main__":
     cli.add_argument(
         "--books", type=Path, required=True, help="Pinned Parquet books for this receipt day"
     )
-    cli.add_argument("--out", type=Path, required=True, help="Existing summary.json and CSV directory")
+    cli.add_argument(
+        "--out", type=Path, required=True, help="Existing summary.json and CSV directory"
+    )
     args = cli.parse_args()
     try:
         verify(args.books, args.out)

@@ -24,7 +24,23 @@ SIZE = 0.01
 COOLDOWN = 10 * US
 HOLD = 5 * US
 COST_BP = 6.0  # assumed fee 5 + slippage 1 per fill
-DELAYS = (0, 25, 100, 250, 500, 1000)
+NS_PER_US = 1_000
+NS_PER_MS = 1_000_000
+ACK_NS = 250 * NS_PER_MS
+DELAYS_NS = (
+    0,
+    10,
+    100,
+    1_000,
+    10_000,
+    100_000,
+    *(ms * NS_PER_MS for ms in (1, 10, 25, 100, 250, 500, 1000)),
+)
+SPREAD_CASES = [(d, d, "event") for d in DELAYS_NS] + [
+    (25_000_000, 250_000_000, "event"),
+    (250_000_000, 25_000_000, "event"),
+    (100_000_000, 100_000_000, "receipt"),
+]
 COLUMNS = ("event_us", "receipt_us", "bid", "ask", "bid_size", "ask_size")
 
 
@@ -116,8 +132,11 @@ def select(books, ticks):
     return Signals(ticks[k], np.where(buy_a[k], 1, -1), gap[k], ref[k]), stats
 
 
-def take(book, when, side, clock):
-    i, fresh = book.asof(when, clock)
+def take(book, when_ns, side, clock):
+    """Look up on the source clock, then test quote age at the exact order time."""
+    i, fresh = book.asof(when_ns // NS_PER_US, clock)
+    # A quote exactly 250 ms old at the floored timestamp can expire 1 ns later.
+    fresh &= when_ns - book.event[i] * NS_PER_US <= AGE * NS_PER_US
     buy = side > 0
     depth = np.where(buy, book.ask_size[i], book.bid_size[i])
     price = np.where(buy, book.ask[i], book.bid[i])
@@ -126,37 +145,44 @@ def take(book, when, side, clock):
 
 
 def simulate(books, s, delay_ms, clock="event"):
-    """Attempt each independent probe. Never net inventory between venues or probes."""
+    """Compatibility entry point for callers that supply whole milliseconds."""
+    if not all(type(ms) is int for ms in delay_ms):
+        raise ValueError("Use simulate_ns for sub-millisecond delays")
+    return simulate_ns(books, s, tuple(ms * NS_PER_MS for ms in delay_ms), clock)
+
+
+def simulate_ns(books, s, delay_ns, clock="event"):
+    """Model arrivals and elapsed times as int64 ns. Keep quote and signal inputs in µs."""
     if (
         clock not in ("event", "receipt")
-        or len(delay_ms) != 2
-        or not all(0 <= n <= 1000 for n in delay_ms)
+        or len(delay_ns) != 2
+        or not all(type(n) is int and 0 <= n <= 1_000_000_000 for n in delay_ns)
     ):
-        raise ValueError("Expected two leg delays in 0..1000 ms, and an event or receipt clock")
-    delay = [int(n * 1000) for n in delay_ms]
+        raise ValueError("Expected two integer delays in 0..1,000,000,000 ns and a valid clock")
+    start_ns = s.when * NS_PER_US
     sides = [s.direction, -s.direction]
-    entries = [take(b, s.when + d, side, clock) for b, d, side in zip(books, delay, sides)]
+    entries = [take(b, start_ns + d, side, clock) for b, d, side in zip(books, delay_ns, sides)]
     fills = np.array([status == "filled" for _, status in entries])
     paired = fills.all(axis=0)
     orphan = fills.sum(axis=0) == 1
     # Hold a pair from the slower arrival. Allow 250ms for an orphan acknowledgement.
-    close = s.when + max(delay) + np.where(paired, HOLD, 250_000)
+    close = start_ns + max(delay_ns) + np.where(paired, HOLD * NS_PER_US, ACK_NS)
     gross = np.zeros(len(s.when))
     turnover = np.zeros_like(gross)
     unresolved = np.zeros_like(paired)
     retried = np.zeros_like(paired)
     exits, exit_prices, durations = [], [], []
-    for b, d, side, (entry, _), filled in zip(books, delay, sides, entries, fills):
+    for b, d, side, (entry, _), filled in zip(books, delay_ns, sides, entries, fills):
         exit_price, reason = take(b, close + d, -side, clock)
-        elapsed = close - s.when
+        elapsed = close - start_ns
         retry = filled & (reason != "filled")
         retried |= retry
         # A single outstanding close is retried at fixed 250ms intervals, independently.
         for n in range(1, 5):
             if not retry.any():
                 break
-            quote, status = take(b, close + d + n * 250_000, -side, clock)
-            elapsed[retry] += 250_000
+            quote, status = take(b, close + d + n * ACK_NS, -side, clock)
+            elapsed[retry] += ACK_NS
             exit_price[retry] = quote[retry]
             reason[retry] = status[retry]
             retry &= status != "filled"
@@ -164,7 +190,7 @@ def simulate(books, s, delay_ms, clock="event"):
         exits.append(np.where(~filled, "none", reason))
         exited = filled & ~retry
         exit_prices.append(np.where(exited, exit_price, np.nan))
-        durations.append(np.where(exited, elapsed // 1000, -1))
+        durations.append(np.where(exited, elapsed, -1))
         gross += np.where(filled, side * (exit_price - entry), 0)
         turnover += np.where(filled, entry + exit_price, 0)
     opened = paired | orphan
@@ -186,7 +212,7 @@ def simulate(books, s, delay_ms, clock="event"):
         entry_status=[st for _, st in entries],
         entry_prices=[np.where(st == "filled", price, np.nan) for price, st in entries],
         exit_prices=exit_prices,
-        exposure_ms=durations,
+        exposure_ns=durations,
         exit_status=exits,
     )
 
@@ -280,18 +306,15 @@ def write_ledger(path, s, run):
 def run_day(folder, start, out):
     books = [Book.load(folder / f"{v}.parquet", start) for v in VENUES]
     s, screen = select(books, np.arange(start, start + DAY, GRID, dtype=np.int64))
-    summary = dict(health={v: b.health() for v, b in zip(VENUES, books)}, screen=screen, scenarios=[])
-    baseline = simulate(books, s, (0, 0))
-    cases = [(d, d, "event") for d in DELAYS] + [
-        (25, 250, "event"),
-        (250, 25, "event"),
-        (100, 100, "receipt"),
-    ]
-    for a, b, clock in cases:
-        result = simulate(books, s, (a, b), clock)
-        row = dict(binance_ms=a, bybit_ms=b, clock=clock, **summarize(s, result, baseline))
+    summary = dict(
+        health={v: b.health() for v, b in zip(VENUES, books)}, screen=screen, scenarios=[]
+    )
+    baseline = simulate_ns(books, s, (0, 0))
+    for a, b, clock in SPREAD_CASES:
+        result = simulate_ns(books, s, (a, b), clock)
+        row = dict(binance_ns=a, bybit_ns=b, clock=clock, **summarize(s, result, baseline))
         summary["scenarios"].append(row)
-        write_ledger(out / f"{clock}-{a}-{b}.csv", s, result)
+        write_ledger(out / f"{clock}-{a}ns-{b}ns.csv", s, result)
         print(
             clock,
             a,

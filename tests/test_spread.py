@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "paper"))
-from spread import AGE, Book, COOLDOWN, HOLD, Signals, US, select, simulate, summarize
+from spread import AGE, Book, COOLDOWN, HOLD, Signals, US, select, simulate, simulate_ns, summarize
 
 T = 100 * US
 
@@ -96,6 +96,42 @@ class TwoBooks(unittest.TestCase):
         for delays, clock in [((-1, 2), "event"), ((1, 1001), "receipt"), ((0, 0), "receive")]:
             with self.assertRaises(ValueError):
                 simulate([], sample(), delays, clock)
+
+    def test_exact_ns_at_real_epoch_age_boundary(self):
+        # At this epoch a floating-point timestamp would round away 10 ns.
+        t = 1_693_526_400_000_000
+        s = Signals(np.array([t]), np.array([1]), np.array([100.0]), np.array([100.0]))
+
+        def at_epoch(*rows):
+            return book(*(quote(t - T + offset, bid, ask) for offset, bid, ask in rows))
+
+        a = at_epoch((0, 99, 100), (250_000, 98, 99))
+        b = at_epoch((-AGE, 101, 102))
+        zero = simulate_ns((a, b), s, (0, 0))
+        self.assertTrue(zero["paired"][0])
+        for ns in (1, 10, 100, 1_000, 100_000):
+            r = simulate_ns((a, b), s, (10, ns))
+            self.assertTrue(r["orphan"][0])
+            self.assertEqual(r["entry_status"][1][0], "stale")
+            self.assertEqual(r["exposure_ns"][0][0], 250_000_000 + max(10, ns))
+            self.assertEqual(r["exit_prices"][0][0], 98)
+
+    def test_never_peek_at_next_recorded_quote(self):
+        a = book(quote(0, 99, 100), quote(1, 100, 101))
+        b = book(quote(0, 103, 104))
+        for ns, price in [(10, 100), (100, 100), (999, 100), (1000, 101)]:
+            r = simulate_ns((a, b), sample(), (ns, 0))
+            self.assertEqual(r["entry_prices"][0][0], price)
+
+    def test_exact_retry_beyond_signed_int32(self):
+        a = book(quote(1_000_000, 99, 100), quote(3_250_000, 98, 99))
+        b = book(quote(0, 103, 104, bid_size=0.001))
+        r = simulate_ns((a, b), sample(), (1_000_000_000, 10))
+        self.assertEqual(r["exposure_ns"][0][0], 2_250_000_000)
+        self.assertEqual(r["exposure_ns"][1][0], -1)
+        for bad in (1.1, 10.0, False, -1, 1_000_000_001):
+            with self.assertRaises(ValueError):
+                simulate_ns((a, b), sample(), (bad, 0))
 
 
 if __name__ == "__main__":
