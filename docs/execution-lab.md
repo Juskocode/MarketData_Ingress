@@ -1,5 +1,7 @@
 # Cross-venue execution lab
 
+The lab opens on [One leg](one-leg.md), a monthly study of unhedged positions, missed fills, exit costs and decision timing. Choose **Cross-venue** to reproduce the paired quote study below. The monthly study uses exchange publication times with simulated feed delay. The two dates below have recorded receipt times.
+
 A positive spread is an opening quote. For two perpetuals it leaves an open long on one exchange and an open short on the other. The question is how much of that gap remains after both positions close.
 
 ![Simulated gross return, one-sided fills and cost attribution by delay](execution-lab.png)
@@ -19,7 +21,7 @@ ctest --test-dir build --output-on-failure
 scripts/paper_research.sh out/research
 ```
 
-Open **out/research/Execution Lab.html** in a browser. Use the date buttons, choose a delay and set the cost per fill. The Breakout tab changes the horizon to minutes and switches to the independent November 2026 bar replay. **out/research/paper/Paper Replay.html** includes its trade ledger and visual replay. Both pages work offline.
+Open **out/research/Execution Lab.html** in a browser. The monthly panel uses the [bundled aggregate results](../tools/paper/results/). Its [raw archive replay](one-leg.md#replay-the-raw-archives) is an optional separate download. Choose **Cross-venue**, use the date buttons, choose a delay and set the cost per fill. The Breakout tab changes the horizon to minutes and switches to the independent November 2026 bar replay. **out/research/paper/Paper Replay.html** includes its trade ledger and visual replay. Both pages work offline.
 
 Use `scripts/paper_research.sh out/repeat --offline` to validate the caches and repeat into a new directory. Override `PYTHON` and `INGRESS` to use another Python or executable. The runner stops on a failed check. CTest exercises small local cases without downloading market data. Public downloads are opt-in through the research script.
 
