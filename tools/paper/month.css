@@ -1,0 +1,51 @@
+.heat-layout{grid-template-columns:1.36fr 1fr}
+.heat-title{display:grid;grid-template-columns:68px 1fr;text-align:center;margin:22px 0 0;font-size:13px}
+.heat-title span{color:var(--muted)}
+.heat{display:grid;grid-template-columns:66px repeat(6,minmax(0,1fr));gap:5px;text-align:center}
+.heat span{font-size:13px;color:var(--muted);align-self:center;line-height:32px}
+.heat button{height:44px;font-size:14px;letter-spacing:-.3px;border-radius:6px;position:relative}
+.heat button:hover,.heat button:focus-visible{outline:2px solid #142944;outline-offset:1px;z-index:1}
+.heat button[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px #245bdb;z-index:2;font-weight:750}
+.heat button[aria-pressed=true]:focus-visible{outline:3px solid #142944;outline-offset:4px}
+.scale{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-size:12px;margin:17px auto 0}
+.scale i{height:9px;width:36%;border-radius:8px;background:linear-gradient(90deg,#f1f5ff,#f8c5ac,#ed846e,#812650)}
+.pairing{display:grid;grid-template-columns:1fr 44px 1fr;align-items:end;gap:10px;margin:16px 0 19px}
+.pairing label{font-size:13px;color:var(--muted)}
+.pairing select{width:100%;margin-top:5px;color:var(--ink)}
+#swap{height:38px;border-radius:8px;color:#245bdb;font-size:23px;background:var(--tint)}
+#swap:hover{color:white;background:#245bdb}
+#monthSummary{border-top:1px solid var(--rule);padding-top:17px}
+#cash{font-size:36px}
+#cashDetails{margin:9px 0}
+#cashDetails .row{padding-block:4px}
+#feeNote{padding-top:12px;margin-top:8px}
+#dailyBars{display:flex;align-items:stretch;gap:3px;margin:18px 0 9px}
+#dailyBars button{position:relative;height:118px;flex:1;min-width:0;background:#f6f8fc;border-radius:3px;box-shadow:inset 0 -21px 0 #fff}
+#dailyBars span{position:absolute;bottom:0;left:0;right:0;font-size:12px;font-weight:500;line-height:18px}
+#dailyBars i{position:absolute;width:76%;left:12%;border-radius:2px;background:#d96551}
+#dailyBars .up{background:var(--green)}
+#dailyBars button:hover,#dailyBars button[aria-pressed=true]{background:#e2ebff;color:var(--blue)}
+#dailyBars button[aria-pressed=true] i{background:var(--blue)}
+#dailyBars button.gap span{text-decoration:underline 2px #df6449}
+#dailyDetail{min-height:1.6em;font-size:14px}
+#month details{margin-top:14px}
+#month details+details{margin-top:0}
+#month .note{font-size:14px}
+#coverage{margin-bottom:10px}
+@media(max-width:980px){.heat-layout{grid-template-columns:1fr}}
+@media(max-width:670px){
+ nav{justify-content:space-between;gap:4px;font-size:clamp(11px,3vw,13px)}
+ .heat{grid-template-columns:35px repeat(6,minmax(0,1fr));gap:4px}
+ .heat-title{grid-template-columns:61px 1fr;font-size:12px}
+ .heat span{font-size:11px}
+ .heat button{font-size:clamp(10px,2.85vw,14px);height:39px;border-radius:4px;letter-spacing:-.4px}
+ .heat button[aria-pressed=true]{box-shadow:0 0 0 1px #fff,0 0 0 3px #245bdb}
+ #dailyBars{gap:1px;overflow-x:auto;padding:5px 3px;scrollbar-width:thin}
+ #dailyBars button{min-width:21px}
+ #dailyDetail{min-height:4.5em}
+ #cash{font-size:31px}
+ #month .dl .row{font-size:13px}
+ .pairing{grid-template-columns:1fr 34px 1fr;gap:5px}
+ .pairing select{padding-inline:7px 21px;background-position:right 7px center}
+ .scale{gap:6px;font-size:11px}
+}

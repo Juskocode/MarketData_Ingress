@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const {days,stress,checks} = JSON.parse($("data").textContent);
+const {days,stress,checks,months} = JSON.parse($("data").textContent);
 const count = n => Number(n).toLocaleString("en-US");
 const signed = (n,p=3) => (n<0 ? "−" : n>0 ? "+" : "") + Math.abs(n).toFixed(p);
 const risk = n => signed(n,2) + "R";

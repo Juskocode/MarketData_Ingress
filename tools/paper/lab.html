@@ -94,17 +94,20 @@ footer{padding:3px 0 24px;font-size:12px}footer p{max-width:105ch}
  .verdict{grid-template-columns:13px 1fr;gap:4px 7px}.verdict span{grid-column:2}
  .trace{gap:3px}.trace b,.trace small{font-size:10px}
 }
+/*MONTH_STYLES*/
 </style>
 </head>
 <body>
 <header><div class="top">
   <div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 34 32"><path fill="#2a61e9" d="M0 24 9 8h7L7 24zM10 28 24 4h7L17 28z"/><path fill="#74a7ff" d="m21 27 9-16 4 7-5 9z"/></svg>Ingress</div>
   <div class="sub">Execution lab</div>
-  <nav aria-label="Studies"><button data-page="cross" aria-pressed="true">Cross-venue</button>
+  <nav aria-label="Studies"><button data-page="month" aria-pressed="true">One leg</button>
+    <button data-page="cross" aria-pressed="false">Cross-venue</button>
     <button data-page="trend" aria-pressed="false">Breakout</button><button data-page="health" aria-pressed="false">Diagnostics</button></nav>
 </div></header>
 <main>
-<section id="cross">
+<!--MONTH-->
+<section id="cross" hidden>
   <div class="lead">
     <div><h1>Does the price gap survive?</h1>
     <p>BTC/USDT perpetuals on Binance and Bybit · 0.01 BTC per leg · 5-second hold</p></div>
@@ -181,7 +184,7 @@ footer{padding:3px 0 24px;font-size:12px}footer p{max-width:105ch}
 </section>
 </main>
 <footer>Historical paper simulations · BTCUSDT · UTC
-<p>Daily quote statistics from <a href="https://docs.tardis.dev/downloadable-csv-files/data-types" target="_blank" rel="noreferrer">Tardis</a>. Historical bars adapted from <a href="https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md" target="_blank" rel="noreferrer">Binance Vision</a> under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a> and <a href="https://bybit-exchange.github.io/docs/v5/market/kline" target="_blank" rel="noreferrer">Bybit</a> for non-commercial research.</p></footer>
+<p>Monthly statistics derived from <a href="https://data.binance.vision/?prefix=data/futures/um/daily/bookTicker/BTCUSDT/">Binance bookTicker</a> and <a href="https://www.bybit.com/en/history-data">Bybit order books</a>. Two individual quote days from <a href="https://docs.tardis.dev/downloadable-csv-files/data-types" target="_blank" rel="noreferrer">Tardis</a>. Binance data adapted from <a href="https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md" target="_blank" rel="noreferrer">Binance Vision</a> under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>. Historical bars also from <a href="https://bybit-exchange.github.io/docs/v5/market/kline" target="_blank" rel="noreferrer">Bybit</a>. For non-commercial research.</p></footer>
 <script id="data" type="application/json">/*DATA*/</script>
 <script>/*LOGIC*/</script>
 </body></html>

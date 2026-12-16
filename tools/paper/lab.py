@@ -37,15 +37,26 @@ def build(books, stress, checks):
         "Bybit paper",
     ]
     if [r["check"] for r in checks] != names or any(r["ok"] is not True for r in checks):
-        raise ValueError("Run doctor.py --self-test --output RUN --json and resolve failed checks first")
+        raise ValueError(
+            "Run doctor.py --self-test --output RUN --json and resolve failed checks first"
+        )
     for venue in ("Binance", "Bybit"):
         if [r["delay_bars"] for r in stress[venue]] != [0, 1, 2, 5]:
             raise ValueError("Missing delay stress cases")
-    payload = dict(days=sorted(books, key=lambda x: x["day"]), stress=stress, checks=checks)
+    months = [read(HERE / "results" / (month + ".json")) for month in ("2023-07", "2023-09")]
+    payload = dict(
+        days=sorted(books, key=lambda x: x["day"]), stress=stress, checks=checks, months=months
+    )
     page = (HERE / "lab.html").read_text(encoding="utf-8")
-    page = page.replace("/*LOGIC*/", (HERE / "lab.js").read_text(encoding="utf-8"))
+    page = page.replace("<!--MONTH-->", (HERE / "month.html").read_text(encoding="utf-8"))
+    page = page.replace("/*MONTH_STYLES*/", (HERE / "month.css").read_text(encoding="utf-8"))
+    page = page.replace(
+        "/*LOGIC*/",
+        "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("lab.js", "month.js")),
+    )
     return page.replace(
-        "/*DATA*/", json.dumps(payload, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c")
+        "/*DATA*/",
+        json.dumps(payload, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c"),
     )
 
 
