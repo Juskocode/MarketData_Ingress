@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from check_month import CASES, HEADER, verify
+from check_month import CASES, HEADER, decode, verify
 
 
 def book(n=0, pending=0, gross=0, cost=0, net=0):
@@ -22,8 +22,8 @@ def fixture(out):
     zero = [
         dict(
             book(),
-            binance_ms=a,
-            bybit_ms=b,
+            binance_ns=a,
+            bybit_ns=b,
             losses=0,
             loss_usdt=0,
             gain_usdt=0,
@@ -37,28 +37,41 @@ def fixture(out):
         days.append(dict(day=day, signals=0, scenarios=deepcopy(zero)))
         with (ledgers / f"{day}.csv").open("w", newline="") as file:
             csv.writer(file).writerow(HEADER)
-    start = 1693526400000000
+    start = 1_693_526_400_000_000
     data = [
-        [start, 25, 250, "Binance", "buy", "stale", 100, 99, 500, -0.01, 0.001194, -0.011194],
         [
-            start + 10000000,
-            25,
-            250,
+            start,
+            10,
+            100,
+            "Binance",
+            "buy",
+            "stale",
+            100,
+            99,
+            250_000_100,
+            -0.01,
+            0.001194,
+            -0.011194,
+        ],
+        [
+            start + 10_000_000,
+            10,
+            100,
             "Bybit",
             "sell",
             "thin",
             100,
             98,
-            1500,
+            1_250_000_100,
             0.02,
             0.001188,
             0.018812,
         ],
-        [start + 20000000, 25, 250, "Binance", "sell", "stale", 100, "", "", "", "", ""],
+        [start + 20_000_000, 10, 100, "Binance", "sell", "stale", 100, "", "", "", "", ""],
     ]
     first = days[0]
     first["signals"] = 3
-    case = first["scenarios"][sorted(CASES).index((25, 250))]
+    case = first["scenarios"][sorted(CASES).index((10, 100))]
     case.update(
         book(3, 1, 0.01, 0.002382, 0.007618),
         losses=1,
@@ -80,20 +93,49 @@ class MonthAudit(unittest.TestCase):
         self.out = Path(temp.name)
         self.report, self.rows = fixture(self.out)
 
-    def verify(self):
+    def verify(self, header=HEADER):
         (self.out / "month.json").write_text(json.dumps(self.report))
         with (self.out / "ledgers" / "2023-09-01.csv").open("w", newline="") as file:
-            csv.writer(file).writerows([HEADER, *self.rows])
+            csv.writer(file).writerows([header, *self.rows])
         verify(self.out)
 
     def test_signed_prices_gains_losses_retries_and_pending(self):
         self.verify()
 
+    def test_all_delay_pairs_and_retries_including_64_bit_exposure(self):
+        delays = {10**power for power in range(1, 10)} | {0, 25_000_000, 250_000_000, 500_000_000}
+        self.assertEqual(CASES, {(a, b) for a in delays for b in delays})
+        row = dict(zip(HEADER, map(str, self.rows[0])))
+        for pair in CASES:
+            for retry in range(5):
+                row["exposure_ns"] = str(max(pair) + (1 + retry) * 250_000_000)
+                decode(row, pair)
+
+    def test_old_ledger_schema(self):
+        with self.assertRaisesRegex(ValueError, "ledger schema"):
+            self.verify([name.replace("_ns", "_ms") for name in HEADER])
+
+    def test_old_or_fractional_summary_delays(self):
+        first = self.report["days"][0]["scenarios"][0]
+        first["binance_ns"] = 0.0  # Numerically equal to zero, but not an integer token.
+        with self.assertRaisesRegex(ValueError, "unknown or repeated delay"):
+            self.verify()
+        first["binance_ns"] = 0
+        first["binance_ms"] = first.pop("binance_ns")
+        first["bybit_ms"] = first.pop("bybit_ns")
+        with self.assertRaisesRegex(ValueError, "unknown or repeated delay"):
+            self.verify()
+
     def test_invalid_fills(self):
         self.original = deepcopy(self.rows)
         for row, col, wrong in [
             (0, 4, "sell"),
-            (0, 8, 501),
+            (0, 1, "10.5"),
+            (0, 2, "100.0"),
+            (0, 8, 250_000_099),
+            (0, 8, "250000100.5"),
+            (0, 8, "250000100.0"),
+            (1, 8, 1_500_000_100),
             (0, 9, 0.01),
             (0, 10, 0.001195),
             (0, 11, "NaN"),

@@ -9,18 +9,34 @@ import json
 from pathlib import Path
 
 VENUES = ("Binance", "Bybit")
-CASES = set(product((0, 25, 100, 250, 500, 1000), repeat=2))
+DELAYS_NS = (
+    0,
+    10,
+    100,
+    1_000,
+    10_000,
+    100_000,
+    1_000_000,
+    10_000_000,
+    25_000_000,
+    100_000_000,
+    250_000_000,
+    500_000_000,
+    1_000_000_000,
+)
+CASES = set(product(DELAYS_NS, repeat=2))
+RECOVERY_NS = {250_000_000 * attempt for attempt in range(1, 6)}
 CASH = ("gross_usdt", "cost_usdt", "net_usdt")
 HEADER = [
     "decision_us",
-    "binance_ms",
-    "bybit_ms",
+    "binance_ns",
+    "bybit_ns",
     "filled_venue",
     "side",
     "miss",
     "entry",
     "exit",
-    "exposure_ms",
+    "exposure_ns",
     *CASH,
 ]
 ZERO = Decimal(0)
@@ -36,6 +52,11 @@ def amount(raw):
     value = Decimal(raw)
     require(value.is_finite(), "Nonfinite decimal")
     return value
+
+
+def nanoseconds(raw):
+    require(raw.isascii() and raw.isdecimal(), f"Expected integer nanoseconds, found {raw!r}")
+    return int(raw)
 
 
 def compare(actual, expected, context):
@@ -90,8 +111,8 @@ def decode(row, delays):
     price = amount(row["exit"])
     require(price > 0, "Invalid exit price")
     # Outbound latency on the filled venue cancels in exit arrival minus entry arrival.
-    elapsed = amount(row["exposure_ms"]) - max(delays)
-    require(elapsed in (250, 500, 750, 1000, 1250), "Impossible exposure time")
+    elapsed = nanoseconds(row["exposure_ns"]) - max(delays)
+    require(elapsed in RECOVERY_NS, "Impossible exposure time")
     signed_qty = Decimal("0.01") if row["side"] == "buy" else Decimal("-0.01")
     gross = signed_qty * (price - entry)
     cost = abs(signed_qty) * (entry + price) * Decimal("0.0006")
@@ -103,7 +124,7 @@ def decode(row, delays):
 def scenarios(rows, expected, label):
     seen = set()
     for row in rows:
-        key = row["binance_ms"], row["bybit_ms"]
+        key = row.get("binance_ns"), row.get("bybit_ns")
         require(
             all(type(d) is int for d in key) and key in CASES and key not in seen,
             f"{label}: unknown or repeated delay {key}",
@@ -145,7 +166,7 @@ def verify(out):
                 try:
                     require(None not in row and None not in row.values(), "Malformed CSV row")
                     t = int(row["decision_us"])
-                    pair = int(row["binance_ms"]), int(row["bybit_ms"])
+                    pair = nanoseconds(row["binance_ns"]), nanoseconds(row["bybit_ns"])
                     require(
                         start <= t < start + 86_400_000_000 and pair in CASES,
                         "Wrong UTC day or delays",

@@ -16,7 +16,7 @@ sys.path.insert(0, str(PAPER))
 from month import CASES, DTYPE, aggregate, pool, recoveries
 from month_books import BINANCE_FIELDS, DAY_MS, MONTHS, archive, calendar, changes, read_binance
 from month_view import coverage
-from spread import simulate
+from spread import simulate_ns
 from test_spread import book, quote, sample
 
 
@@ -66,15 +66,15 @@ class MonthTests(unittest.TestCase):
             # A fills at 25ms, B misses at 250ms. First recovery at 525ms fails.
             a = book(quote(0, 99, 100), quote(775000, 98, 99, bid_size=1 if recovered else 0.001))
             b = book(quote(0, 101, 102), quote(250000, 101, 102, bid_size=0.001))
-            case = (25, 250)
+            case = (25_000_000, 250_000_000)
             ledger = io.StringIO()
-            run = simulate((a, b), sample(), case)
+            run = simulate_ns((a, b), sample(), case)
             rows = recoveries(sample(), run, case, csv.writer(ledger))
             r = aggregate(case, rows, 0, 0, 0, monthly=True)
             self.assertEqual((r["orphans"], r["unresolved_orphans"]), (1, int(not recovered)))
             self.assertEqual(r["by_venue"]["Binance"]["orphans"], 1)
             if recovered:
-                self.assertEqual((r["retries"], r["mean_ms"]), (1, 750))
+                self.assertEqual((r["retries"], r["mean_ns"]), (1, 750_000_000))
                 self.assertAlmostEqual(r["net_usdt"], -0.02 - 0.0006 * 1.98)
                 self.assertAlmostEqual(r["costs"][0]["worst_usdt"], -0.02)
             else:
@@ -103,7 +103,7 @@ class MonthTests(unittest.TestCase):
             self.assertEqual(m["phase_ms"], 0)
             self.assertEqual(sum(m["attempts"]), m["signals"])
             self.assertEqual(
-                [(r["binance_ms"], r["bybit_ms"]) for r in m["scenarios"]], list(CASES)
+                [(r["binance_ns"], r["bybit_ns"]) for r in m["scenarios"]], list(CASES)
             )
             for r in m["scenarios"]:
                 self.assertEqual(len(r["daily"]), len(m["dates"]))

@@ -11,26 +11,39 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from month_books import MONTHS, FEED_MS, calendar, load_day, start_ms
-from spread import AGE, COST_BP, DAY, DELAYS, GAP, GRID, SIZE, VENUES, select, simulate
+from spread import (
+    AGE,
+    COST_BP,
+    DAY,
+    DELAYS_NS,
+    GAP,
+    GRID,
+    SIZE,
+    VENUES,
+    select,
+    simulate_ns,
+    ACK_NS,
+    NS_PER_MS,
+)
 
-CASES = tuple(product(DELAYS, repeat=2))
+CASES = tuple(product(DELAYS_NS, repeat=2))
 COSTS = (0, 0.5, 1, 2, 4, COST_BP, 8)
 HEADER = (
     "decision_us",
-    "binance_ms",
-    "bybit_ms",
+    "binance_ns",
+    "bybit_ns",
     "filled_venue",
     "side",
     "miss",
     "entry",
     "exit",
-    "exposure_ms",
+    "exposure_ns",
     "gross_usdt",
     "cost_usdt",
     "net_usdt",
 )
 # One row per single fill, including unknown outcomes. Never pool different delay cases.
-DTYPE = [("venue", "i1"), ("thin", "?"), ("ms", "i4"), ("gross", "f8"), ("cost", "f8")]
+DTYPE = [("venue", "i1"), ("thin", "?"), ("ns", "i8"), ("gross", "f8"), ("cost", "f8")]
 
 
 def recoveries(signals, run, case, ledger):
@@ -42,26 +55,26 @@ def recoveries(signals, run, case, ledger):
         miss = run["entry_status"][1 - v][i]
         entry = run["entry_prices"][v][i]
         exit_price = run["exit_prices"][v][i]
-        ms = run["exposure_ms"][v][i]
+        ns = run["exposure_ns"][v][i]
         gross = side * SIZE * (exit_price - entry)
         cost = SIZE * (entry + exit_price) * COST_BP / 1e4
         resolved = not run["unresolved"][i]
-        if resolved != (ms >= 0 and np.isfinite(exit_price)):
+        if resolved != (ns >= 0 and np.isfinite(exit_price)):
             raise ValueError("Missing or fabricated recovery")
         if resolved and not np.isclose(
             gross - cost, run["net_bp"][i] * SIZE * signals.reference[i] / 1e4, atol=1e-10, rtol=0
         ):
             raise ValueError("Cash and normalized returns disagree")
-        tail = (exit_price, ms, gross, cost, gross - cost) if resolved else ("",) * 5
+        tail = (exit_price, ns, gross, cost, gross - cost) if resolved else ("",) * 5
         ledger.writerow(
             (signals.when[i], *case, VENUES[v], "buy" if side > 0 else "sell", miss, entry, *tail)
         )
-        rows.append((v, miss == "thin", ms, gross, cost))
+        rows.append((v, miss == "thin", ns, gross, cost))
     return np.array(rows, dtype=DTYPE)
 
 
 def cash(rows):
-    known = rows[rows["ms"] >= 0]
+    known = rows[rows["ns"] >= 0]
     gross, cost = float(known["gross"].sum()), float(known["cost"].sum())
     return dict(
         orphans=len(rows),
@@ -86,10 +99,10 @@ def distribution(rows, bp):
 
 def aggregate(case, rows, paired, neither, unclosed, monthly=False):
     a, b = case
-    known = rows[rows["ms"] >= 0]
+    known = rows[rows["ns"] >= 0]
     stats = dict(
-        binance_ms=a,
-        bybit_ms=b,
+        binance_ns=a,
+        bybit_ns=b,
         paired=paired,
         neither=neither,
         unresolved_pairs=unclosed,
@@ -97,14 +110,14 @@ def aggregate(case, rows, paired, neither, unclosed, monthly=False):
         **distribution(known, COST_BP),
         thin=int(rows["thin"].sum()),
         # Count recoveries that required a retry. Unknown exits are separate.
-        retries=int((known["ms"] > max(case) + 250).sum()),
+        retries=int((known["ns"] > max(case) + ACK_NS).sum()),
         by_venue={v: cash(rows[rows["venue"] == i]) for i, v in enumerate(VENUES)},
     )
     if monthly:
         stats.update(
             costs=[dict(bp=bp, **distribution(known, bp)) for bp in COSTS],
-            mean_ms=float(known["ms"].mean()) if len(known) else None,
-            max_ms=int(known["ms"].max()) if len(known) else None,
+            mean_ns=float(known["ns"].mean()) if len(known) else None,
+            max_ns=int(known["ns"].max()) if len(known) else None,
         )
     return stats
 
@@ -124,7 +137,7 @@ def replay(day, cache, out, offline, phase_ms=0):
         ledger = csv.writer(file)
         ledger.writerow(HEADER)
         for case in CASES:
-            run = simulate(books, signals, case)
+            run = simulate_ns(books, signals, case)
             rows = recoveries(signals, run, case, ledger)
             paired = int(run["paired"].sum())
             neither = int((~(run["paired"] | run["orphan"])).sum())
@@ -160,7 +173,8 @@ def pool(month, results, phase_ms=0):
         grid_ms=GRID // 1000,
         freshness_ms=AGE // 1000,
         feed_ms=FEED_MS,
-        delays=DELAYS,
+        delays_ns=DELAYS_NS,
+        source_tick_ns=NS_PER_MS,
         signals=sum(d["signals"] for d in days),
         days=days,
         scenarios=scenarios,

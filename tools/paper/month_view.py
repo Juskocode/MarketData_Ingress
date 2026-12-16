@@ -37,7 +37,7 @@ def compact(report):
     ):
         raise ValueError("Missing days or inconsistent signal count")
     for d in [report, *days]:
-        if tuple((r["binance_ms"], r["bybit_ms"]) for r in d["scenarios"]) != CASES:
+        if tuple((r["binance_ns"], r["bybit_ns"]) for r in d["scenarios"]) != CASES:
             raise ValueError("Incomplete or reordered delay grid")
         for r in d["scenarios"]:
             if (
