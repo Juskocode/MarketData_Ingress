@@ -2,7 +2,7 @@
 
 The replay submits two hypothetical orders for 0.01 BTC of linear BTCUSDT perpetuals. If only one would fill, the model closes that position on the same exchange. This study measures the price change and costs while exposed. The [paired spread study](execution-lab.md) measures the round trip when both venues fill.
 
-![One-leg P&L across 36 outbound delay pairs and the daily recovery series](one-leg.png)
+![July one-leg P&L across 169 delay pairs. The selected 1 ms Binance and 10 ms Bybit route lost 171.84 USDT on 490 recoveries.](one-leg.png)
 
 Open the **One leg** tab in the [offline lab](execution-lab.md#reproduce-the-study). The rows are Binance delays, the columns Bybit delays. Choose a cell, swap the delays, then change the cost per fill. The matrix can also show the one-leg rate, mean recovery P&L or unresolved count. Daily and matrix CSV exports reflect the selected month and cost. The small default reports are already in the repository. Building the widget does not download the monthly archives.
 
@@ -32,17 +32,25 @@ The monthly CSVs use `binance_ns` and `bybit_ns` for outbound delays and `source
 | UTC month in 2023 | Binance / Bybit ms | Only one filled | Unresolved | Price change USDT | Costs USDT | Net recovered USDT |
 |---|---:|---:|---:|---:|---:|---:|
 | July | 0 / 0 | 350 | 0 | +6.44 | 127.50 | −121.05 |
+| July | 1 / 10 | 490 | 0 | +6.30 | 178.14 | −171.84 |
+| July | 10 / 1 | 492 | 0 | +7.53 | 178.65 | −171.13 |
 | July | 25 / 250 | 4,376 | 1 | −7.77 | 1,582.70 | **−1,590.47** |
 | July | 250 / 25 | 599 | 0 | +5.63 | 217.32 | **−211.70** |
 | July | 100 / 100 | 3,955 | 1 | −6.35 | 1,431.87 | −1,438.22 |
 | July | 1,000 / 1,000 | 9,546 | 0 | −22.86 | 3,452.66 | −3,475.51 |
 | September | 0 / 0 | 474 | 0 | +13.59 | 149.57 | −135.98 |
+| September | 1 / 10 | 474 | 0 | +14.04 | 149.55 | −135.51 |
+| September | 10 / 1 | 528 | 0 | +14.65 | 166.84 | −152.19 |
 | September | 25 / 250 | 1,855 | 0 | −4.25 | 584.82 | **−589.07** |
 | September | 250 / 25 | 516 | 1 | +10.55 | 162.47 | **−151.92** |
 | September | 100 / 100 | 2,012 | 2 | −4.52 | 635.25 | −639.77 |
 | September | 1,000 / 1,000 | 4,546 | 0 | −11.58 | 1,434.06 | −1,445.65 |
 
 Each total includes profitable and losing recoveries. Unknown exits have no assigned return. Rounding is independent. These are sums from independent probes. They exclude paired trades, capital limits, margin, partial fills and persistent inventory after an unresolved close. They cannot establish account profit or venue reliability.
+
+### Swap the two routes
+
+Start at **1 ms to Binance and 10 ms to Bybit**. Swap the delays in September. Single fills rise from 474 to 528. Of the 54 extra misses, 47 come from insufficient displayed size and seven from the age rule. Price movement improves by 0.61 USDT, but modeled costs rise by 17.28 USDT. Net loss increases by 16.68 USDT. In July the same swap cuts the loss by 0.72 USDT. Compare the miss reasons and the cost per fill before drawing conclusions about which route to speed up.
 
 ### Follow one cell
 
