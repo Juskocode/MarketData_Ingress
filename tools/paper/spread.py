@@ -145,9 +145,10 @@ def simulate(books, s, delay_ms, clock="event"):
     turnover = np.zeros_like(gross)
     unresolved = np.zeros_like(paired)
     retried = np.zeros_like(paired)
-    exits = []
+    exits, exit_prices, durations = [], [], []
     for b, d, side, (entry, _), filled in zip(books, delay, sides, entries, fills):
         exit_price, reason = take(b, close + d, -side, clock)
+        elapsed = close - s.when
         retry = filled & (reason != "filled")
         retried |= retry
         # A single outstanding close is retried at fixed 250ms intervals, independently.
@@ -155,11 +156,15 @@ def simulate(books, s, delay_ms, clock="event"):
             if not retry.any():
                 break
             quote, status = take(b, close + d + n * 250_000, -side, clock)
+            elapsed[retry] += 250_000
             exit_price[retry] = quote[retry]
             reason[retry] = status[retry]
             retry &= status != "filled"
         unresolved |= retry
         exits.append(np.where(~filled, "none", reason))
+        exited = filled & ~retry
+        exit_prices.append(np.where(exited, exit_price, np.nan))
+        durations.append(np.where(exited, elapsed // 1000, -1))
         gross += np.where(filled, side * (exit_price - entry), 0)
         turnover += np.where(filled, entry + exit_price, 0)
     opened = paired | orphan
@@ -179,6 +184,9 @@ def simulate(books, s, delay_ms, clock="event"):
         units=units,
         net_bp=gross_bp - COST_BP * units,
         entry_status=[st for _, st in entries],
+        entry_prices=[np.where(st == "filled", price, np.nan) for price, st in entries],
+        exit_prices=exit_prices,
+        exposure_ms=durations,
         exit_status=exits,
     )
 
