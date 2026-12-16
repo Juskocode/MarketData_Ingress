@@ -88,6 +88,14 @@ build-lake-venv/bin/python tools/lake/replay_public_history.py \
 
 The test verifies source and snapshot SHA-256, checks native batch counts and fingerprints, and writes `out/public-history/report.json` with links to both metrics files. For cached runs, pass `--offline` and a new `--output` directory. See [data-lake replay](docs/lake-replay.md) for fixture provenance and how to replay your own Parquet data.
 
+## Execution research
+
+[Explore one-sided fills](docs/one-leg.md) across July and September 2023. The offline lab compares **169 Binance and Bybit delay combinations**, from zero through 10 ns, 100 ns, microseconds and milliseconds to one second. Set the two routes independently and inspect recovery costs, unresolved exits and daily CSVs. The monthly quotes have 1 ms timestamp resolution. The [paired spread study](docs/execution-lab.md) uses recorded receipt times on two 2025 dates.
+
+[![Monthly net recovery P&L across 169 Binance and Bybit delay combinations](docs/one-leg.png)](docs/one-leg.md)
+
+Run `scripts/paper_research.sh out/research` after the native build and Python setup above. Both HTML pages are self-contained. The separate [paper replay](docs/paper-replay.md) includes minute-level positions, [delay and concentration tests](docs/stress.md), a bounded forward observer and [offline troubleshooting](docs/paper-replay.md#diagnose-a-paper-replay). Research code runs outside the benchmark and never routes orders.
+
 ## Backend policy
 
 - `--model mock` with `--backend auto` selects the mock backend.

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingress · Execution lab</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142944;--muted:#52647d;--rule:#dfe6ef;--blue:#245bdb;--coral:#df6449;--green:#006a59;--loss:#b63448;--tint:#edf3ff}
+body{margin:0;color:var(--ink);background:#f3f6fa;font:14px/1.48 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main,.top,footer{width:min(1190px,93%);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--rule)}
+.top,.row,.brand,nav,.lead,.rail,.label,.inline{display:flex;align-items:center}
+.top{height:66px;gap:22px}
+.brand{font-size:22px;gap:8px;font-weight:720;letter-spacing:-.9px}
+.sub{font-size:15px;color:var(--muted);padding-left:17px;border-left:1px solid var(--rule)}
+nav{gap:26px;margin-left:auto;height:100%}
+button,select{cursor:pointer;font:inherit;color:inherit;font-weight:560}
+button{border:none;background:none;padding:0}
+nav button{height:100%;border:0;border-bottom:3px solid transparent;padding:4px 0 0;color:var(--muted)}
+nav button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+select{appearance:none;background:white url("data:image/svg+xml,%3Csvg width='12' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23566a80' stroke-width='1.5'/%3E%3C/svg%3E") right 12px center/11px no-repeat;border:1px solid #d5deeb;border-radius:8px;padding:8px 34px 8px 12px;font-size:13px}
+button:hover,a{color:var(--blue)}
+:focus-visible{outline:3px solid #76a7ff;outline-offset:2px}
+.lead,.row{justify-content:space-between;gap:14px}.lead{padding:27px 0 23px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3vw,34px);line-height:1.15;letter-spacing:-1.25px}
+h2{font-size:19px;letter-spacing:-.45px}h3{font-size:15px;letter-spacing:-.15px}
+p,small,footer,th{color:var(--muted)}p{margin-top:5px}small{font-size:12px}
+h1+p{font-size:15px;margin-top:8px}
+.box{background:white;border:1px solid #dae2ec;border-radius:15px;margin-bottom:18px;overflow:hidden}
+.grid,.metric,.grid2{display:grid;grid-template-columns:1.55fr 1fr}
+.grid>*,.pad,.grid2>*{min-width:0;padding:24px}
+.grid>:nth-child(2),.grid2>:nth-child(2){border-left:1px solid var(--rule)}
+.grid2{grid-template-columns:1fr 1fr}
+.note{padding:14px 22px;background:#edf3fd;color:#2d4669;border-top:1px solid #d5e0f0;line-height:1.5}
+.rail{gap:7px}.rail button{font-size:13px;padding:7px 12px;border:1px solid var(--rule);border-radius:8px;background:#fff}
+.rail [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.axis,.probe{display:grid;grid-template-columns:68px 1fr 1fr;gap:20px;align-items:center;padding:0 12px}
+.axis{margin:22px 0 7px;font-size:12px;color:var(--muted)}
+.label{gap:7px}.sq{width:9px;height:9px;border-radius:2px;background:var(--blue)}.sq.orange{background:var(--coral)}
+.probe{width:100%;height:44px;font-size:13px;border:1px solid transparent;border-radius:8px;text-align:left}
+.probe:hover{background:#f6f9ff}.probe[aria-pressed=true]{border-color:#a5c1fa;background:#eef4ff}
+.probe .time{font-weight:550}.probe[aria-pressed=true] .time{color:#184eb9;font-weight:650}
+.pair{display:flex;align-items:center;gap:9px}.pair b{min-width:42px;text-align:right;font-size:13px;font-weight:550}
+.track{display:block;flex:1;background:#edf1f7;border-radius:3px;height:12px}
+.track i{display:block;background:var(--blue);height:100%;border-radius:3px}
+.pair:last-child .track i{background:var(--coral)}
+.neutral{padding-top:15px;margin-top:13px;border-top:1px solid var(--rule);font-size:13px;color:var(--muted)}
+.value{font-size:32px;font-weight:650;letter-spacing:-1px;line-height:1.15}
+.neg{color:var(--loss)}.pos{color:var(--green)}
+.dl{margin:14px 0 12px}
+.dl .row{padding:6px 0;color:var(--muted);font-size:14px}
+.dl b{color:var(--ink);font-weight:570}
+.dl .strong{border-top:1px solid var(--rule);color:var(--ink);font-weight:600;margin-top:4px;padding-top:10px}
+.dl .row b{white-space:nowrap}.dl .row b.pos{color:var(--green)}
+.sum{background:#f3f6fb;padding:14px;border-radius:8px}.sum small{display:block;margin-bottom:4px;font-size:13px}
+#cost{padding-block:6px}
+.metric{grid-template-columns:repeat(4,1fr);margin:18px 0 0}
+.metric div{padding:0 20px;border-left:1px solid var(--rule)}.metric div:first-child{padding-left:0;border:0}
+.metric strong{display:block;font-size:25px;line-height:1.35;letter-spacing:-.6px}
+.metric small{font-size:13px}
+.stack{display:flex;overflow:hidden;border-radius:4px;margin:17px 0 10px;height:11px;background:#e8edf5}
+.stack i:first-child{background:#245bdb}.stack i:nth-child(2){background:#df6449}.stack i:last-child{background:#9eafc8}
+.code,code{font:12px/1.55 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.code{padding:14px 17px;border-radius:9px;color:#e5f0ff;background:#172b44;white-space:pre-wrap;margin:12px 0}
+details{border-top:1px solid var(--rule);padding:14px 0}
+details:last-child{padding-bottom:0}summary{cursor:pointer;font-weight:610}
+details p{max-width:84ch;line-height:1.6}
+.pad h2+details{margin-top:16px}
+table{width:100%;border-spacing:0;border-collapse:collapse;white-space:nowrap;margin-top:11px}
+th,td{text-align:right;font-size:13px;padding:9px 5px 9px 0;border-bottom:1px solid var(--rule)}
+th{font-size:12px;font-weight:500}th:first-child,td:first-child{text-align:left}
+td:last-child,th:last-child{padding-right:0}tr:last-child td{border-bottom:0}
+.scroll{overflow:auto}
+.trace{display:grid;grid-template-columns:repeat(7,1fr);align-items:end;gap:12px;margin:16px 0 10px}
+.trace>div{display:grid;text-align:center;gap:7px}
+.stem{height:144px;position:relative;background:linear-gradient(to bottom,transparent 49.5%,#ccd7e6 49.5% 50.5%,transparent 50.5%)}
+.stem i{position:absolute;background:var(--blue);width:64%;left:18%;border-radius:3px}
+.stem i.down{background:var(--coral)}
+.trace b{font-size:12px}
+.verdict{display:grid;grid-template-columns:16px minmax(100px,160px) 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--rule);font-size:13px}
+.verdict em{color:var(--green);font-weight:650;font-style:normal}.verdict span{color:var(--muted)}
+footer{padding:3px 0 24px;font-size:12px}footer p{max-width:105ch}
+@media(max-width:980px){.grid,.grid2{grid-template-columns:1fr}.grid>:nth-child(2),.grid2>:nth-child(2){border-left:none;border-top:1px solid var(--rule)}.sub{display:none}.lead{align-items:flex-start;flex-wrap:wrap}.lead h1+p{font-size:14px}}
+@media(max-width:670px){
+ .top{height:auto;flex-wrap:wrap;gap:0;padding-top:12px}.brand{font-size:20px}.sub{display:block}.top .sub{margin-left:15px;font-size:14px}
+ nav{width:100%;gap:22px;height:46px;font-size:13px}.lead{padding:20px 2px 16px}
+ .grid>*,.pad,.grid2>*{padding:16px}.box{border-radius:12px}.row{flex-wrap:wrap;gap:6px}.row h2{font-size:17px}
+ .axis,.probe{gap:8px;grid-template-columns:49px 1fr 1fr;padding:0 5px;font-size:11px}.probe{height:39px}
+ .track{height:9px}.pair{gap:3px}.pair b{font-size:11px;min-width:35px}.label{gap:4px}
+ .note{padding:12px 16px;font-size:13px}.metric{grid-template-columns:1fr 1fr;gap:14px}.metric div{padding-inline:10px}
+ .metric div:nth-child(3){padding:0;border:0}.metric small{font-size:12px}
+ h2{font-size:17px}.rail{gap:4px;flex-wrap:wrap}.rail button{padding:7px 10px}
+ .verdict{grid-template-columns:13px 1fr;gap:4px 7px}.verdict span{grid-column:2}
+ .trace{gap:3px}.trace b,.trace small{font-size:10px}
+}
+/*MONTH_STYLES*/
+</style>
+</head>
+<body>
+<header><div class="top">
+  <div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 34 32"><path fill="#2a61e9" d="M0 24 9 8h7L7 24zM10 28 24 4h7L17 28z"/><path fill="#74a7ff" d="m21 27 9-16 4 7-5 9z"/></svg>Ingress</div>
+  <div class="sub">Execution lab</div>
+  <nav aria-label="Studies"><button data-page="month" aria-pressed="true">One leg</button>
+    <button data-page="cross" aria-pressed="false">Cross-venue</button>
+    <button data-page="trend" aria-pressed="false">Breakout</button><button data-page="health" aria-pressed="false">Diagnostics</button></nav>
+</div></header>
+<main>
+<!--MONTH-->
+<section id="cross" hidden>
+  <div class="lead">
+    <div><h1>Does the price gap survive?</h1>
+    <p>BTC/USDT perpetuals on Binance and Bybit · 0.01 BTC per leg · 5-second hold</p></div>
+    <div class="rail" aria-label="UTC quote day"><button data-day="0" aria-pressed="true">1 Jan 2025</button><button data-day="1" aria-pressed="false">1 Feb 2025</button></div>
+  </div>
+  <div class="box">
+    <div class="grid">
+      <div>
+        <div class="row"><h2>Order delay by venue</h2><select id="scenario" aria-label="Execution scenario"></select></div>
+        <p>Simulated delays start at 0 ns. Quote timestamps are recorded in µs.</p>
+        <div class="axis"><span>Delay</span><span class="label"><i class="sq"></i>Gross bp</span><span class="label"><i class="sq orange"></i>One leg only</span></div>
+        <div id="probes"></div>
+        <p class="neutral" id="cohort"></p>
+      </div>
+      <div>
+        <div class="row"><h2>From quote to close</h2><select id="cost" aria-label="Cost per fill in basis points"></select></div>
+        <p id="base"></p>
+        <div class="dl" id="attr"></div>
+        <div class="sum"><small>Mean net return per closed pair</small>
+          <div class="row"><strong class="value" id="return"></strong><b id="wins"></b></div></div>
+        <p class="neutral" id="limit"></p>
+      </div>
+    </div>
+    <div class="note" id="interpret"></div>
+  </div>
+  <div class="box pad">
+    <div class="row"><h2>Did both orders fill?</h2><small id="sample"></small></div>
+    <div class="metric" id="metrics"></div>
+    <div class="stack" id="stack" aria-hidden="true"></div>
+    <p id="exceptions"></p>
+    <details style="margin-top:14px"><summary>Which venue missed, and what did recovery cost?</summary>
+      <div id="missed" class="scroll"></div><p id="recovery"></p></details>
+  </div>
+  <div class="box pad">
+    <h2>How to read the replay</h2>
+    <details open><summary>Why a positive opening gap can still lose money</summary><p>You buy one perpetual at the ask and short the other at the bid. To close you have to sell the long at the bid and buy back the short at the ask. A persistent price difference comes back as an exit cost. Four fills also incur costs. Both books are assumed prefunded.</p><p id="direction"></p></details>
+    <details><summary>Which prices could the strategy see?</summary><p>Every 100 ms, the model uses only updates received by that moment. Both quotes must be at most 250 ms old by exchange time and show enough size. The larger bid-minus-ask gap must reach 2 bp. Attempts are 10 seconds apart at minimum. The last 10 seconds of every eight-hour funding period are excluded.</p></details>
+    <details><summary>Which prices set the fills?</summary><p>The model uses the most recent exchange event at or before each simulated arrival. It assumes comparable clocks. The receipt-clock scenario prices fills using only updates that had reached the recorder. Each order fills completely at the best price or misses. A pair closes five seconds after the slower entry, plus each leg’s outbound delay.</p><p>A one-sided fill triggers a flatten attempt after a 250 ms acknowledgement allowance plus outbound delay. A failed close gets four more tries at 250 ms intervals. Unresolved trades carry unknown exposure. The remaining probes are independent experiments.</p></details>
+    <details><summary>Units and limits</summary><p>1 bp is 0.01%. The denominator is the indicated average of the two entry prices times 0.01 BTC, equal to one leg’s reference notional. The default 6 bp per fill comprises a 5 bp fee and 1 bp assumed slippage. Changing the cost reprices the same fills.</p><p>These are two historical samples of reconstructed best quotes. They cannot establish queue priority, hidden liquidity, fill certainty, clock alignment or executable trading profits. No orders were sent.</p></details>
+  </div>
+</section>
+<section id="trend" hidden>
+  <div class="lead"><div><h1>How fragile was the breakout?</h1><p>2–8 Nov 2026 UTC · One-minute bars · 120-minute entry and 60-minute exit</p></div>
+    <div class="rail"><button data-venue="Binance" aria-pressed="true">Binance</button><button data-venue="Bybit" aria-pressed="false">Bybit</button></div></div>
+  <div class="box grid">
+    <div><div class="row"><h2>Daily contribution</h2><select id="minutes" aria-label="Additional full minutes to fill"></select></div>
+      <p>Net change in marked equity, including positions held across midnight.</p>
+      <div class="trace" id="trace"></div><p class="neutral" id="depend"></p></div>
+    <div><h2>Where the week ended</h2><p>1R is the initial 0.5% stop distance times the position size.</p>
+      <div class="dl" id="week"></div><p id="split" class="neutral"></p></div>
+  </div>
+  <div class="box pad"><h2>Replay the same week under different assumptions</h2>
+    <p>Net results in R. Column headings give fee and slippage in basis points per fill. Every column retains historical funding and the 2 bp surcharge on stops.</p>
+    <div id="matrix" class="scroll"></div>
+    <p class="neutral">The signal normally fills at the next open. Additional delay applies to both entries and channel exits. Stops remain active while waiting. The account skips further signals until the pending action fills or is cancelled. Different delays can change the trades themselves.</p>
+  </div>
+  <div class="box pad"><h2>What would falsify this result?</h2><p>Remove the largest winner’s contribution or the strongest day. The remaining gross result measures concentration. This subtraction keeps the observed trade sequence fixed. The split between the first four days and the last three was examined after the week was seen.</p><p>For a prospective test, freeze the rule, costs and clocks first. Record new days without tuning, include downtime and partial fills, and compare realized round trips with these assumptions.</p></div>
+</section>
+<section id="health" hidden>
+  <div class="lead"><div><h1>Diagnose a replay</h1><p>Saved verification results · No live connection</p></div></div>
+  <div class="box pad"><h2>Quote capture</h2>
+    <p>Receipt minus exchange timestamp includes publishing, transport and clock offsets. Gaps can mean the best quote stayed unchanged.</p>
+    <div class="scroll" id="feed"></div>
+    <p class="neutral">If the visible gap looks implausible, check timestamp units and quote age first. Compare the receipt-clock and exchange-clock scenarios at 100 ms before attributing the difference to execution.</p>
+  </div>
+  <div class="box pad"><h2>Paper replay checks</h2><p>The following checks ran against the November breakout. Reproduce them from the repository root.</p>
+    <pre class="code">build-lake-venv/bin/python tools/paper/doctor.py --self-test --cache out/paper-cache --output out/paper</pre>
+    <div id="checks"></div></div>
+  <div class="box pad"><h2>Trace a failure</h2>
+    <details open><summary>Compared prices seem too far apart</summary><p>Check that both instruments are linear BTCUSDT perpetuals. Use UTC microseconds and preserve receipt order. Look for out-of-order events, locked local books or quote ages above the cutoff. Missing observations must stay missing.</p></details>
+    <details><summary>One order misses or exposure remains</summary><p>Inspect entry_A and entry_B in the local scenario ledger. A means Binance and B means Bybit. Thin means displayed size was insufficient. Stale means the last usable update was too old or missing. Check retries and unresolved flags before looking at returns. Never score an unknown exit as zero.</p></details>
+    <details><summary>Reported profits or fingerprints change</summary><p>Keep the original run intact. Verify source hashes, feature order, row offsets and binary shape. Confirm a fresh output directory and identical inputs. Re-run the independent checkers, then compare the receipt cutoff, fill side, settlement minute, stop precedence and costs for the first differing trade.</p></details>
+  </div>
+</section>
+</main>
+<footer>Historical paper simulations · BTCUSDT · UTC
+<p>Monthly statistics derived from <a href="https://data.binance.vision/?prefix=data/futures/um/daily/bookTicker/BTCUSDT/">Binance bookTicker</a> and <a href="https://www.bybit.com/en/history-data">Bybit order books</a>. Two individual quote days from <a href="https://docs.tardis.dev/downloadable-csv-files/data-types" target="_blank" rel="noreferrer">Tardis</a>. Binance data adapted from <a href="https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md" target="_blank" rel="noreferrer">Binance Vision</a> under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>. Historical bars also from <a href="https://bybit-exchange.github.io/docs/v5/market/kline" target="_blank" rel="noreferrer">Bybit</a>. For non-commercial research.</p></footer>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>/*LOGIC*/</script>
+</body></html>

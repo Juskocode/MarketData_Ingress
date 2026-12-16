@@ -1,0 +1,92 @@
+<section id="month">
+  <div class="lead">
+    <div><h1>What if only one order fills?</h1>
+      <p>BTC/USDT perpetuals · 0.01 BTC per leg · 25 ms simulated feed delay · UTC</p>
+    </div>
+    <div class="rail" aria-label="Calendar month">
+      <button data-period="0" aria-pressed="true">July 2023</button>
+      <button data-period="1" aria-pressed="false">September 2023</button>
+    </div>
+  </div>
+  <div class="box">
+    <div class="grid heat-layout">
+      <div>
+        <div class="row"><h2>Outbound delay by venue</h2>
+          <select id="measure" aria-label="Heat map measure">
+            <option>Net P&amp;L · USDT</option><option>One-leg rate</option>
+            <option>Mean P&amp;L · USDT</option><option>Unresolved</option>
+          </select>
+        </div>
+        <p id="probesCount"></p>
+        <div class="heat-title"><span>Binance ↓</span><b>Bybit →</b></div>
+        <div id="heatWindow"><div id="heat" class="heat" role="group" aria-label="Binance rows and Bybit columns"></div></div>
+        <div class="scale"><span id="light"></span><i></i><span id="dark"></span></div>
+      </div>
+      <div class="result">
+        <div class="row"><h2>One-leg recoveries</h2><select id="fee" aria-label="One-leg cost per fill"></select></div>
+        <div class="pairing"><label>Binance <select id="lagA"></select></label><button id="swap" title="Swap the venue delays" aria-label="Swap the venue delays">⇄</button><label>Bybit <select id="lagB"></select></label></div>
+        <div id="monthSummary" aria-live="polite">
+          <div class="row"><strong class="value" id="cash"></strong><small>Net USDT</small></div>
+          <p id="recovered"></p>
+        </div>
+        <div class="dl" id="cashDetails"></div>
+        <div class="clock-note">
+          <strong id="tickLabel"></strong>
+          <p id="resolution"></p>
+        </div>
+        <p class="neutral" id="feeNote"></p>
+      </div>
+    </div>
+    <div class="note" id="comparison"></div>
+  </div>
+  <div class="box pad">
+    <div class="row"><h2>Daily recovery P&amp;L</h2>
+      <div class="rail"><button id="exportDays">Daily CSV</button><button id="exportGrid">All 169 scenarios ↓</button></div>
+    </div>
+    <p id="timelineLabel"></p>
+    <div id="dailyBars" aria-label="Recovery P&L in USDT by UTC day"></div>
+    <div id="dailyDetail" aria-live="polite"></div>
+  </div>
+  <div class="box grid2">
+    <div><h2>Which order filled?</h2>
+      <div id="onlySide" class="scroll"></div><p class="neutral" id="reason"></p>
+      <p id="edgetime"></p>
+    </div>
+    <div><h2>How large were the losses?</h2>
+      <div id="tailRisk" class="dl"></div><p id="exitCount"></p>
+    </div>
+  </div>
+  <div class="box pad">
+    <h2>What the books can tell us</h2>
+    <p id="coverage"></p>
+    <details><summary>Why can 0 ns and 10 ns give different results?</summary>
+      <p>The archived quotes have millisecond timestamps. A 10 ns order and a 100 ns order can see exactly the same quote. The model still checks its age at the exact simulated arrival, including on exit retries.</p>
+      <p>On September 1 at 23:09:59.700 UTC, the last Bybit update was exactly 250 ms old. Zero delay passed the age check. With 10 ns of outbound delay, the same quote expired and only the Binance side filled. The 0.31 USDT modeled loss came from crossing the age limit. The archive recorded no new quote during those 10 ns.</p>
+    </details>
+    <details id="outages"><summary>Archive gaps over a minute</summary><div id="gapList" class="scroll"></div></details>
+    <details><summary>Would shifting the decision clock change the result?</summary>
+      <p>Yes. We repeated three scenarios in September 2023, shifting the first decision by up to 75 ms and keeping the 100 ms interval. With 100 ms of outbound delay on each venue, the one-leg rate moved from 5.98% at midnight alignment to 3.53% at a 50 ms offset. The ranking changed, too.</p>
+      <p>Each row has its own signal set. Values below are net USDT on resolved one-leg positions at 6 bp per fill, with Binance listed first. This fixed comparison is independent of the controls above.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Offset</th><th>Attempts</th><th>25 / 250</th><th>250 / 25</th><th>100 / 100</th></tr></thead>
+        <tbody>
+          <tr><td>0 ms</td><td>33,662</td><td>−589.07</td><td>−151.92</td><td>−639.77</td></tr>
+          <tr><td>25 ms</td><td>35,864</td><td>−579.98</td><td>−522.79</td><td>−786.15</td></tr>
+          <tr><td>50 ms</td><td>37,387</td><td>−977.84</td><td>−581.35</td><td>−421.64</td></tr>
+          <tr><td>75 ms</td><td>32,209</td><td>−912.07</td><td>−621.94</td><td>−435.03</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+    <details open><summary>How can one side miss?</summary>
+      <p>Every 100 ms the model checks both books after 25 ms of assumed inbound delay. Quotes expire 250 ms after the last best price or size change. At the arrival of each order, the model checks the latest published book. Stale quotes and insufficient size count as misses. A quiet book can look stale even when it still has liquidity.</p>
+      <p>Binance publishes best-quote updates. The Bybit depth feed samples the book about every 100 ms. Aligning that cadence with the decision grid can change the ranking of delays. These are modeled fills using public books, without private execution reports.</p>
+    </details>
+    <details><summary>How is the position closed?</summary>
+      <p>After the slower entry arrives, allow 250 ms for acknowledgement, then send the opposite order to the filled venue. Check the bid to sell or the ask to buy, retrying up to four times at 250 ms intervals. No valid exit means the position remains unresolved. It has no assigned P&amp;L.</p>
+      <p>Cash P&amp;L uses 0.01 BTC, the signed change from entry to exit and costs on both fill values. Only completed single-leg recoveries contribute. Paired trades and attempts where both orders missed are excluded. Each cell replays the same signals independently. Never add neighboring cells together.</p>
+    </details>
+    <details><summary>What changes between studies?</summary>
+      <p>The archived months use exchange publication times with a simulated inbound delay. The Cross-venue tab uses two days of recorded receipt times from 2025. All studies use a 2 bp minimum opening gap and a 10-second cooldown before the next attempt. The Breakout tab studies an independent trading rule.</p>
+    </details>
+  </div>
+</section>

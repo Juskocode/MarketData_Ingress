@@ -167,6 +167,22 @@ if(MD_BUILD_TESTS)
   add_test(NAME unit_lake_replay COMMAND marketdata_lake_tests)
   if(MD_BUILD_LAKE_TESTS)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME paper_account COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_paper.py)
+    add_test(NAME paper_forward_observer COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_forward.py)
+    add_test(NAME paper_delay_stress COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_stress.py)
+    add_test(NAME paper_diagnostics COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_doctor.py)
+    add_test(NAME quote_book_inputs COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_tardis_quotes.py)
+    add_test(NAME paper_spread_execution COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_spread.py)
+    foreach(suite IN ITEMS bybit_depth month check_month)
+      add_test(NAME paper_${suite} COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}.py)
+    endforeach()
     add_test(NAME binance_aggregate_trade_adapter COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_binance_aggtrades.py)
     add_test(NAME parquet_lake_integration COMMAND ${Python3_EXECUTABLE}
