@@ -8,7 +8,26 @@ Open the **One leg** tab in the [offline lab](execution-lab.md#reproduce-the-stu
 
 ## Results
 
-The model replays **64,357 July signals** and **33,662 September signals** independently in each cell. The 36 combinations produce 3,528,684 simulated attempts across the two months. One signal can appear in many cells. Compare cells separately.
+The model replays **64,357 July signals** and **33,662 September signals** independently in each cell. The 169 combinations produce 16,565,211 simulated attempts across the two months. One signal can appear in many cells. Compare cells separately.
+
+### Can the archive distinguish 10 ns from 100 ns?
+
+No. The simulation schedules orders and retries in integer nanoseconds. The monthly exchange timestamps advance in whole milliseconds. A 10 ns order and a 100 ns order encounter the same recorded quote on this grid. The only possible change between zero and those delays is whether the age limit expires. All tested positive sub-millisecond delays from 10 ns through 100 µs gave identical counts and cash results for a fixed opposite leg. Their modeled exposure durations can differ.
+
+| Equal outbound delay | July single fills | July net USDT | September single fills | September net USDT |
+|---|---:|---:|---:|---:|
+| Zero | 350 | −121.05 | 474 | −135.98 |
+| 10 ns | 432 | −150.89 | 476 | −136.61 |
+| 100 ns | 432 | −150.89 | 476 | −136.61 |
+| 1, 10 or 100 µs | 432 | −150.89 | 476 | −136.61 |
+| 1 ms | 448 | −156.59 | 470 | −134.27 |
+| 10 ms | 534 | −186.38 | 532 | −153.44 |
+
+These six comparisons have no unresolved single fills. On September 1 at 23:09:59.700 UTC, the last Bybit update was exactly 250 ms old. Zero delay passed. A 10 ns delay made that same quote 250,000,010 ns old and left only Binance filled. The simulated unwind after 250,000,010 ns lost 0.31 USDT. This is a consequence of the inclusive age rule. It provides no evidence of a change to the actual order book within 10 ns.
+
+The monthly CSVs use `binance_ns` and `bybit_ns` for outbound delays and `source_tick_ns` for archive precision. The matrix export includes mean and maximum exposure in ns. The private ledgers retain microsecond decision times and integer nanosecond exposure. Price lookup floors each arrival to the source clock and searches backward. The expiration check compares the unrounded arrival against the original quote timestamp. No intermediate prices are generated.
+
+### Longer and asymmetric routes
 
 | UTC month in 2023 | Binance / Bybit ms | Only one filled | Unresolved | Price change USDT | Costs USDT | Net recovered USDT |
 |---|---:|---:|---:|---:|---:|---:|
@@ -35,7 +54,7 @@ The 4,375 completed recoveries were exposed for 504 ms on average, with a maximu
 
 1. **Rebuild the books.** Use Binance USDⓈ-M [bookTicker](https://data.binance.vision/?prefix=data/futures/um/daily/bookTicker/BTCUSDT/) event_time and Bybit linear [orderbook.500](https://www.bybit.com/en/history-data) ts, in milliseconds. Bybit snapshots replace the book. Deltas set absolute size and zero removes a level. The adapter checks update ordering and book validity. Each daily archive starts independently. Keep the final state per publication millisecond inside the UTC day. Only a price or size change at the best level refreshes the quote. Deeper book updates cannot keep a stale top fresh.
 2. **Generate signals once per day.** Assume comparable publication clocks and a fixed 25 ms inbound delay on both feeds. The archives have no local receipt clock. At each 100 ms tick, consider only published updates that would already have arrived. Require age at most 250 ms since publication and 0.01 BTC of displayed size per leg. Buy the lower ask and sell the higher bid if the gap is at least 2 bp of their mean. Wait ten seconds between attempts and skip the last ten seconds before each eight-hour UTC funding boundary.
-3. **Test independent routes.** At each venue's arrival use the last published side and quantity, subject to the same age and size tests. Use all combinations of 0, 25, 100, 250, 500 and 1,000 ms. Even zero outbound delay can miss because of the inbound delay. A stale public quote is an assumption about availability. No private rejection, queue or execution event was observed.
+3. **Test independent routes.** At each venue's arrival use the last published side and quantity, subject to the same age and size tests. The 13 choices are zero, 10 and 100 ns, 1, 10 and 100 µs, and 1, 10, 25, 100, 250, 500 and 1,000 ms. Even zero outbound delay can miss because of the inbound delay. A stale public quote is an assumption about availability. No private rejection, queue or execution event was observed.
 4. **Flatten the exposed leg.** Wait for the slower entry arrival plus a 250 ms acknowledgement allowance. Then send the opposite order to the filled venue with its own outbound delay. Sell at the bid to close a buy, or buy at the ask to close a sale. Retry up to four more times, 250 ms apart. Exposure starts at the entry fill. Its duration is the slower outbound delay plus 250 ms for each close attempt. If both legs entered, the separate five-second paired hold applies.
 5. **Account in USDT.** For a buy, gross is 0.01 × (exit − entry). Reverse the sign for a sale. The default cost is 0.01 × (entry + exit) × 0.0006, assuming 5 bp fees and 1 bp slippage on each actual fill. Subtract cost from gross. Missing exits remain blank. Report losses, gains, mean and quantiles across completed recoveries only. The cost menu reprices the same fills.
 
@@ -71,7 +90,7 @@ done
 
 Omit `--stream` to retain archives under `out/archives/YYYY-MM`. Then use `--offline` to replay the same inputs with a new output directory. Add `--phase-ms 25`, `50` or `75` to shift the decision grid. The bundled results use zero offset. Each source ZIP is checked against its monthly SHA-256 manifest before decoding. The Binance archives also matched the publisher's CHECKSUM files when collected. Bybit hashes pin the bytes observed at collection.
 
-The independent checker reads every local `ledgers/YYYY-MM-DD.csv` with decimal arithmetic. It checks signed quantities, fill costs, unique times per scenario, exposure durations, blank unresolved values, daily totals and monthly venue totals. The separate first-day reconstruction for 1 September reproduced all 2,906 single-fill records from the raw archives. This independent price check covered one day. The full ledger arithmetic check covered both months.
+The independent checker reads every local `ledgers/YYYY-MM-DD.csv` with decimal arithmetic. It checks signed quantities, fill costs, unique times per scenario, exposure durations, blank unresolved values, daily totals and monthly venue totals. A separate scalar replay of the normalized 1 September books reproduced all 8,022 single-fill records across 169 scenarios. The original 36 scenarios also matched the earlier raw-archive check. This independent price check covered one day. The full ledger arithmetic check covered both months.
 
 ## Investigate a mismatch
 

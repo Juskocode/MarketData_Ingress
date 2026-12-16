@@ -90,9 +90,9 @@ The test verifies source and snapshot SHA-256, checks native batch counts and fi
 
 ## Execution research
 
-[Explore one-sided fills](docs/one-leg.md) across July and September 2023. The offline lab compares 36 combinations of Binance and Bybit outbound delay, with independent controls for each venue, recovery costs, unresolved exits and daily CSV export. The [paired spread study](docs/execution-lab.md) traces a BTCUSDT price gap from the first recorded quote through both exits on two separate 2025 dates.
+[Explore one-sided fills](docs/one-leg.md) across July and September 2023. The offline lab compares **169 Binance and Bybit delay combinations**, from zero through 10 ns, 100 ns, microseconds and milliseconds to one second. Set the two routes independently and inspect recovery costs, unresolved exits and daily CSVs. The monthly quotes have 1 ms timestamp resolution. The [paired spread study](docs/execution-lab.md) uses recorded receipt times on two 2025 dates.
 
-[![Monthly net recovery P&L across 36 Binance and Bybit delays](docs/one-leg.png)](docs/one-leg.md)
+[![Monthly net recovery P&L across 169 Binance and Bybit delay combinations](docs/one-leg.png)](docs/one-leg.md)
 
 Run `scripts/paper_research.sh out/research` after the native build and Python setup above. Both HTML pages are self-contained. The separate [paper replay](docs/paper-replay.md) includes minute-level positions, [delay and concentration tests](docs/stress.md), a bounded forward observer and [offline troubleshooting](docs/paper-replay.md#diagnose-a-paper-replay). Research code runs outside the benchmark and never routes orders.
 

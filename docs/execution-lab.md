@@ -63,6 +63,11 @@ Numbers are rounded independently. A basis point is 0.01%. At zero assumed costs
 | Added outbound delay per leg | Jan gross bp | Jan one leg | Feb gross bp | Feb one leg |
 |---|---:|---:|---:|---:|
 | 0 ms | 0.189 | 154 | 0.187 | 83 |
+| 10 ns | 0.189 | 154 | 0.187 | 83 |
+| 100 ns | 0.189 | 154 | 0.187 | 83 |
+| 1–100 µs | 0.189 | 154 | 0.187 | 83 |
+| 1 ms | 0.189 | 154 | 0.187 | 84 |
+| 10 ms | 0.169 | 169 | 0.189 | 133 |
 | 25 ms | 0.152 | 178 | 0.173 | 194 |
 | 100 ms | 0.147 | 235 | 0.152 | 204 |
 | 250 ms | 0.128 | 305 | 0.141 | 327 |
@@ -70,6 +75,8 @@ Numbers are rounded independently. A basis point is 0.01%. At zero assumed costs
 | 1,000 ms | 0.083 | 387 | 0.098 | 303 |
 
 The attempted signals stay fixed, but which pairs finish changes with delay. For the 2,742 January and 3,131 February signals that closed at **both** 0 and 100 ms, mean net declined by about 0.033 bp on each day. The four-fill cost is much larger. One-leg risk also depends on the venue. At 25 ms to Binance and 250 ms to Bybit there were 285 and 308 one-leg entries. Reversing those delays reduced the counts to 212 and 221.
+
+The 13 equal-delay runs and three sensitivity runs on each day produce 104,160 scenario records. The engine schedules orders in integer nanoseconds. It can only look up prices that are present in the recorded feed. At 10 ns and 100 ns the same quote is visible on each venue. Equal outbound delays from zero to 100 µs gave the same one-leg counts and final returns. In January one more attempt needed an exit retry at positive sub-millisecond delays. Timing precision in the simulator cannot establish how a real exchange would fill an order between updates.
 
 ## From clocks to cash flows
 
@@ -98,7 +105,7 @@ PY=build-lake-venv/bin/python
 | Too many apparent crosses | Inspect exchange and receipt clocks, their units, contract type, and quote age at the decision. | A join on the nearest timestamp can see an update early. Each signal must use only received quotes. |
 | Large gaps in updates | Read `feed-DAY.json` and compare the two lag distributions. Check underlying incremental sequence and connection logs if available. | A quiet top of book can produce long intervals. These quotes alone cannot establish packet loss. |
 | Weak hedge completion | Group the two entry status fields by `stale` and `thin`. Inspect the asymmetric delay scenarios. | Stale means missing or older than the cutoff. Thin means displayed size on the required side was below 0.01 BTC. |
-| Cash-flow mismatch | Look up the first decision timestamp reported by the checker in `event-100-100.csv`. A is Binance and B is Bybit. Check both exit sides, retries and all four costs. | Blanks are unscored. A one-leg flatten has two fills. An unresolved exit is an exposure incident, never a zero return. |
+| Cash-flow mismatch | Look up the first decision timestamp reported by the checker in `event-100000000ns-100000000ns.csv` for 100 ms per venue. A is Binance and B is Bybit. Check both exit sides, retries and all four costs. | Blanks are unscored. A one-leg flatten has two fills. An unresolved exit is an exposure incident, never a zero return. |
 | Signal counts change across outbound delays | Compare decision timestamps before fill pricing. | The candidate set must be fixed. Only execution and the resulting completed subset may change. |
 | Bar and quote tests disagree | Check the instrument, date, time unit and input trigger. | The November bars test trend signals. The 2025 quotes test cross-venue convergence. They answer different questions. |
 
