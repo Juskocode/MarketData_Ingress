@@ -18,8 +18,8 @@
           </select>
         </div>
         <p id="probesCount"></p>
-        <div class="heat-title"><span>Binance ↓</span><b>Bybit delay (ms) →</b></div>
-        <div id="heat" class="heat" role="group" aria-label="Binance rows and Bybit columns in milliseconds"></div>
+        <div class="heat-title"><span>Binance ↓</span><b>Bybit →</b></div>
+        <div id="heatWindow"><div id="heat" class="heat" role="group" aria-label="Binance rows and Bybit columns"></div></div>
         <div class="scale"><span id="light"></span><i></i><span id="dark"></span></div>
       </div>
       <div class="result">
@@ -30,6 +30,10 @@
           <p id="recovered"></p>
         </div>
         <div class="dl" id="cashDetails"></div>
+        <div class="clock-note">
+          <strong id="tickLabel"></strong>
+          <p id="resolution"></p>
+        </div>
         <p class="neutral" id="feeNote"></p>
       </div>
     </div>
@@ -37,7 +41,7 @@
   </div>
   <div class="box pad">
     <div class="row"><h2>Daily recovery P&amp;L</h2>
-      <div class="rail"><button id="exportDays">Daily CSV</button><button id="exportGrid">All 36 scenarios ↓</button></div>
+      <div class="rail"><button id="exportDays">Daily CSV</button><button id="exportGrid">All 169 scenarios ↓</button></div>
     </div>
     <p id="timelineLabel"></p>
     <div id="dailyBars" aria-label="Recovery P&L in USDT by UTC day"></div>
@@ -55,6 +59,10 @@
   <div class="box pad">
     <h2>What the books can tell us</h2>
     <p id="coverage"></p>
+    <details><summary>Why can 0 ns and 10 ns give different results?</summary>
+      <p>The archived quotes have millisecond timestamps. A 10 ns order and a 100 ns order can see exactly the same quote. The model still checks its age at the exact simulated arrival, including on exit retries.</p>
+      <p>On September 1 at 23:09:59.700 UTC, the last Bybit update was exactly 250 ms old. Zero delay passed the age check. With 10 ns of outbound delay, the same quote expired and only the Binance side filled. The 0.31 USDT modeled loss came from crossing the age limit. The archive recorded no new quote during those 10 ns.</p>
+    </details>
     <details id="outages"><summary>Archive gaps over a minute</summary><div id="gapList" class="scroll"></div></details>
     <details><summary>Would shifting the decision clock change the result?</summary>
       <p>Yes. We repeated three scenarios in September 2023, shifting the first decision by up to 75 ms and keeping the 100 ms interval. With 100 ms of outbound delay on each venue, the one-leg rate moved from 5.98% at midnight alignment to 3.53% at a 50 ms offset. The ranking changed, too.</p>

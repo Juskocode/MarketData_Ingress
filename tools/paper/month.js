@@ -1,13 +1,13 @@
 // Both axes are independent outbound delays. Each cell has the same decision set.
 {
   let period=0, selectedDay=-1;
-  const labels=["July","September"], delays=months[0].delays;
+  const labels=["July","September"], delays=months[0].delays_ns;
   const money=(x,digits=2)=>x==null?"—":(x < 0 ? "−" : x>0?"+":"")+
     Math.abs(x).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits});
   const solved=r=>r.orphans-r.unresolved_orphans;
   const atCost=(r,k)=>r.gross_usdt-k*r.cost_usdt;
   const meanCash=(r,k)=>solved(r)?atCost(r,k)/solved(r):null;
-  const labelDelay=r=>r.binance_ms+" ms to Binance and "+r.bybit_ms+" ms to Bybit";
+  const labelDelay=r=>duration(r.binance_ns)+" to Binance and "+duration(r.bybit_ns)+" to Bybit";
   const asUTC=t=>new Date(t).toISOString().slice(5,19).replace("T"," ");
   const buttons=[];
   const measure=(r,k,n)=>[atCost(r,k),100*r.orphans/n,meanCash(r,k),r.unresolved_orphans][$("measure").selectedIndex];
@@ -40,10 +40,16 @@
       b.style.background=bg;
       b.style.color=ink;
       b.textContent=format(x,true);
+      b.tabIndex=i===index?0:-1;
       b.setAttribute("aria-pressed",i===index);
       b.title=labelDelay(m.scenarios[i])+" · "+format(x);
       b.setAttribute("aria-label",b.title);
     });
+    const pane=$("heatWindow"), cell=buttons[index];
+    const x=cell.offsetLeft-pane.scrollLeft;
+    if(x<68 || x+cell.offsetWidth+6>pane.clientWidth){
+      pane.scrollLeft=cell.offsetLeft-(pane.clientWidth-cell.offsetWidth)/2;
+    }
   }
   function drawDays(m,r,days,k,gaps){
     const values=days.map(d=>atCost(d,k));
@@ -104,9 +110,21 @@
       ["Average per recovery",money(meanCash(r,k),3),true],
       ["Worst recovery",money(c.worst_usdt,3)]
     ]);
+    const tick=m.source_tick_ns;
+    const below=[r.binance_ns,r.bybit_ns].some(ns=>ns>0 && ns<tick);
+    $("tickLabel").textContent="Quote timestamps · "+duration(tick);
+    $("resolution").textContent=below
+      ? "Delays below 1 ms can cross the 250 ms age limit. The archive cannot resolve price changes within a millisecond."
+      : "Simulated arrivals use exact nanoseconds. Each fill uses the last available quote at or before arrival.";
+    $("exportGrid").textContent="All "+m.scenarios.length+" scenarios ↓";
     $("feeNote").textContent=(c.bp===6?"Each fill assumes 5 bp fees and 1 bp slippage. ":"Repricing keeps the fills fixed. ")+
       "Unresolved exits and paired trades are excluded from P&L.";
-    $("comparison").textContent=a===b
+    const same=r.binance_ns>0 && r.bybit_ns>0 && Math.max(r.binance_ns,r.bybit_ns)<tick &&
+      solved(r)===solved(flipped) && r.orphans===flipped.orphans && net===atCost(flipped,k);
+    $("comparison").textContent=a!==b && same
+      ? "Swapping these delays gives the same "+count(r.orphans)+" one-sided entries and "+money(net)+
+        " USDT net on recoveries. Both delays use the same recorded quote times."
+      : a===b
       ? "Equal delays left "+count(r.orphans)+" one-sided entries. Change one venue’s delay to compare the two routes."
       : "Swapping the delays gives "+labelDelay(flipped)+". One-sided entries change from "+count(r.orphans)+
         " to "+count(flipped.orphans)+". Net P&L becomes "+money(atCost(flipped,k))+
@@ -115,8 +133,8 @@
       Object.entries(r.by_venue).map(([v,f])=>[v,count(f.orphans),count(f.unresolved_orphans),money(atCost(f,k))]));
     $("reason").textContent="At the other venue, "+count(r.orphans-r.thin)+
       " quotes exceeded the age limit and "+count(r.thin)+" showed less than 0.01 BTC.";
-    $("edgetime").textContent="Mean exposure was "+Math.round(r.mean_ms)+" ms among recoveries. "+
-      count(r.retries)+" closed after a retry. The longest took "+count(r.max_ms)+" ms.";
+    $("edgetime").textContent="Mean exposure was "+(r.mean_ns/1e6).toFixed(3)+" ms among recoveries. "+
+      count(r.retries)+" closed after a retry. The longest took "+count(r.max_ns)+" ns.";
     list("tailRisk",[
       [count(c.losses)+" losing recoveries",money(c.loss_usdt)+" USDT"],
       ["Gains on the rest",money(c.gain_usdt)+" USDT"],
@@ -132,13 +150,16 @@
     $("outages").hidden=!holes.length;
     table("gapList",["Venue","From UTC","To UTC","Minutes"],holes.map(([x,y,v])=>[v,asUTC(x),asUTC(y),((y-x)/60000).toFixed(2)]));
     drawDays(m,r,days,k,holes);
-    const fields=["utc","binance_ms","bybit_ms","cost_bp_per_fill","size_btc","attempts","one_leg","unresolved","stale","thin","gross_usdt","cost_usdt","net_usdt","mean_net_usdt"];
-    const row=(d,date,s,n)=>[date,s.binance_ms,s.bybit_ms,c.bp,m.size_btc,n,d.orphans,d.unresolved_orphans,
-      d.orphans-d.thin,d.thin,d.gross_usdt,d.cost_usdt*k,atCost(d,k),meanCash(d,k)];
+    const fields=["utc","binance_ns","bybit_ns","cost_bp_per_fill","size_btc","attempts","one_leg","unresolved","stale","thin","gross_usdt","cost_usdt","net_usdt","mean_net_usdt","source_tick_ns"];
+    const row=(d,date,s,n)=>[date,s.binance_ns,s.bybit_ns,c.bp,m.size_btc,n,d.orphans,d.unresolved_orphans,
+      d.orphans-d.thin,d.thin,d.gross_usdt,d.cost_usdt*k,atCost(d,k),meanCash(d,k),tick];
     const file="one-leg-"+m.month+"-"+c.bp+"bp";
-    $("exportDays").onclick=()=>saveCSV(file+"-"+r.binance_ms+"-"+r.bybit_ms,
+    $("exportDays").onclick=()=>saveCSV(file+"-"+r.binance_ns+"ns-"+r.bybit_ns+"ns",
       [fields,...days.map((d,i)=>row(d,m.dates[i],r,m.attempts[i]))]);
-    $("exportGrid").onclick=()=>saveCSV(file+"-matrix",[fields,...m.scenarios.map(d=>row(d,m.month,d,m.signals))]);
+    $("exportGrid").onclick=()=>saveCSV(file+"-matrix-ns",[
+      [...fields,"mean_exposure_ns","max_exposure_ns"],
+      ...m.scenarios.map(d=>[...row(d,m.month,d,m.signals),d.mean_ns,d.max_ns])
+    ]);
   }
   function setPair(a,b){
     $("lagA").selectedIndex=a;
@@ -147,7 +168,7 @@
     drawMonth();
   }
   for(const id of ["lagA","lagB"]){
-    options(id,delays.map(x=>x+" ms"),0);
+    options(id,delays.map(duration),0);
     $(id).onchange=()=>{selectedDay=-1;drawMonth();};
   }
   options("fee",months[0].scenarios[0].costs.map(c=>c.bp+" bp / fill"),5);
@@ -155,18 +176,31 @@
   $("measure").onchange=drawMonth;
   $("swap").onclick=()=>setPair($("lagB").selectedIndex,$("lagA").selectedIndex);
   toggle("period",i=>{period=+i;selectedDay=-1;drawMonth();});
-  function axis(x){
-    const el=document.createElement("span");el.textContent=x;$("heat").append(el);
+  function axis(text,rowLabel=false){
+    const el=document.createElement("span");
+    el.textContent=text;
+    el.classList.toggle("row-label",rowLabel);
+    $("heat").append(el);
   }
-  axis("ms");delays.forEach(axis);
+  $("heat").style.setProperty("--columns",delays.length);
+  axis("",true);delays.forEach(d=>axis(duration(d)));
   delays.forEach((d,i)=>{
-    axis(d);
+    axis(duration(d),true);
     delays.forEach((_,j)=>{
       const b=document.createElement("button");
       b.onclick=()=>setPair(i,j);
+      b.onkeydown=e=>{
+        const step={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
+        if(!step)return;
+        e.preventDefault();
+        const clamp=x=>Math.min(delays.length-1,Math.max(0,x));
+        const a=clamp(i+step[0]),b=clamp(j+step[1]);
+        setPair(a,b);
+        buttons[a*delays.length+b].focus({preventScroll:true});
+      };
       $("heat").append(b);
       buttons.push(b);
     });
   });
-  setPair(1,3);
+  setPair(delays.indexOf(1e6),delays.indexOf(10e6));
 }

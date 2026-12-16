@@ -6,7 +6,9 @@ const signed = (n,p=3) => (n<0 ? "−" : n>0 ? "+" : "") + Math.abs(n).toFixed(p
 const risk = n => signed(n,2) + "R";
 const tint = n => n<0 ? "neg" : n>0 ? "pos" : "";
 const percent = (n,d) => (100*n/d).toFixed(1)+"%";
-let day=0, venue="Binance", index=2;
+const duration=ns=>ns===0?"0 ns":ns%1e6===0?ns/1e6+" ms":ns%1e3===0?ns/1e3+" µs":ns+" ns";
+const symmetric=days[0].scenarios.filter(x=>x.clock==="event" && x.binance_ns===x.bybit_ns);
+let day=0, venue="Binance", index=symmetric.findIndex(r=>r.binance_ns===100e6);
 function table(id,head,rows){
   const grid=document.createElement("table");
   for(const [i,row] of [head,...rows].entries()){
@@ -86,9 +88,9 @@ function cross(){
     button.setAttribute("aria-pressed",i===index);
     const bar=(n,max,label)=>'<span class="pair"><span class="track"><i style="width:'+
       Math.min(100,Math.max(0,n*100/max))+'%"></i></span><b>'+label+'</b></span>';
-    button.innerHTML='<span class="time">'+row.binance_ms+' ms</span>'+
+    button.innerHTML='<span class="time">'+duration(row.binance_ns)+'</span>'+
       bar(row.gross_bp,0.2,row.gross_bp.toFixed(3))+bar(row.orphans/total,.14,percent(row.orphans,total));
-    button.setAttribute("aria-label",row.binance_ms+" ms, gross "+row.gross_bp.toFixed(3)+" basis points, "+
+    button.setAttribute("aria-label",duration(row.binance_ns)+", gross "+row.gross_bp.toFixed(3)+" basis points, "+
        percent(row.orphans,total)+" one-sided");
   }
 }
@@ -128,13 +130,14 @@ toggle("page",name=>document.querySelectorAll("main>section").forEach(s=>s.hidde
 toggle("day",d=>{day=+d;cross();});
 toggle("venue",v=>{venue=v;breakout();});
 options("scenario",days[0].scenarios.map(x=>x.clock==="receipt"?"100 ms · receipt clock":
-  x.binance_ms===x.bybit_ms?x.binance_ms+" ms both":x.binance_ms+" / "+x.bybit_ms+" ms · Binance / Bybit"),index);
+  x.binance_ns===x.bybit_ns?duration(x.binance_ns)+" both":
+    duration(x.binance_ns)+" / "+duration(x.bybit_ns)+" · Binance / Bybit"),index);
 options("cost",days[0].scenarios[0].cost_curve.map(c=>c.bps+" bp / fill"),5);
 options("minutes",stress.Binance.map(x=>"+"+x.delay_bars+" min to fill"),0);
 $("scenario").onchange=e=>choose(e.target.selectedIndex);
 $("cost").onchange=cross;
 $("minutes").onchange=breakout;
-for(let i=0;i<6;i++){
+for(let i=0;i<symmetric.length;i++){
   const el=document.createElement("button");
   el.className="probe";
   el.onclick=()=>choose(i);

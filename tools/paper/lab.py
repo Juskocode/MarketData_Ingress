@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
+from spread import DELAYS_NS, SPREAD_CASES
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -16,7 +18,7 @@ def build(books, stress, checks):
     if sorted(x["day"] for x in books) != ["2025-01-01", "2025-02-01"]:
         raise ValueError("Both pinned UTC quote days are required")
     for day in books:
-        if len(day["scenarios"]) != 9:
+        if [(r["binance_ns"], r["bybit_ns"], r["clock"]) for r in day["scenarios"]] != SPREAD_CASES:
             raise ValueError("Missing delay scenarios")
         for r in day["scenarios"]:
             if (
@@ -44,6 +46,13 @@ def build(books, stress, checks):
         if [r["delay_bars"] for r in stress[venue]] != [0, 1, 2, 5]:
             raise ValueError("Missing delay stress cases")
     months = [read(HERE / "results" / (month + ".json")) for month in ("2023-07", "2023-09")]
+    grid = [(a, b) for a in DELAYS_NS for b in DELAYS_NS]
+    for m in months:
+        if (
+            tuple(m["delays_ns"]) != DELAYS_NS
+            or [(r["binance_ns"], r["bybit_ns"]) for r in m["scenarios"]] != grid
+        ):
+            raise ValueError("Incomplete nanosecond delay grid")
     payload = dict(
         days=sorted(books, key=lambda x: x["day"]), stress=stress, checks=checks, months=months
     )
